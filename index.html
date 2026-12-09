@@ -51,6 +51,16 @@ textarea{min-height:64px}
 .maplibregl-popup-tip{display:none}
 #toast{position:fixed;left:0;right:0;top:34%;z-index:9;text-align:center;font-size:2.6rem;pointer-events:none;opacity:0;transition:opacity .3s;text-shadow:3px 3px 0 #000}
 #toast.show{opacity:1}#toast small{display:block;font-size:1.3rem;margin-top:4px}
+[hidden]{display:none!important}
+#gate{position:fixed;inset:0;z-index:20;background:linear-gradient(180deg,#1c2038,#3a2468);display:grid;place-items:center;padding:24px}
+.gbox{width:100%;max-width:380px}
+.gbox h1{font-size:3rem;line-height:.95;margin:0 0 12px;color:var(--pink);text-shadow:3px 3px 0 #0006}
+.pbanner{height:96px;margin:0 -16px 0;background:linear-gradient(135deg,#e56fa3,#4f9bc7)}
+.phead{display:flex;gap:12px;align-items:flex-end;margin:-28px 0 8px}
+.pphoto{width:64px;height:64px;border-radius:50%;border:3px solid var(--navy);background:#12152b;object-fit:cover}
+.bpick{display:flex;gap:8px;flex-wrap:wrap}
+.bpick button{width:44px;height:30px;border:2px solid transparent;cursor:pointer}
+.bpick button.on{border-color:#fff}
 @media (prefers-reduced-motion:reduce){#sheet,#toast{transition:none}}
 </style>
 </head>
@@ -69,6 +79,7 @@ textarea{min-height:64px}
   <div class="tabs">
     <button class="tab cond on" data-v="list">Missões</button>
     <button class="tab cond" data-v="new">Nova missão</button>
+    <button class="tab cond" data-v="prof">Perfil</button>
   </div>
 
   <div id="vlist">
@@ -96,6 +107,49 @@ textarea{min-height:64px}
     <button class="btn alt cond" id="pick" type="button">Marcar local no mapa</button>
     <p class="hint" id="pickinfo" style="margin-top:8px">Sem local marcado: usa o centro do mapa.</p>
     <button class="btn cond" id="save" type="button">Criar missão</button>
+  </div>
+
+  <div id="vprof" hidden>
+    <div class="pbanner" id="pbanner"></div>
+    <div class="phead">
+      <img id="pphoto" class="pphoto" alt="Sua foto" referrerpolicy="no-referrer">
+      <div><h2 class="cond" id="pnamet"></h2><div class="hint" id="phandle" style="margin:0"></div></div>
+    </div>
+    <label for="pname">Nome</label>
+    <input id="pname" maxlength="40" autocomplete="off">
+    <label for="pbio">Bio</label>
+    <textarea id="pbio" maxlength="160"></textarea>
+    <label>Banner</label>
+    <div class="bpick" id="bpick"></div>
+    <div class="row">
+      <div><label for="pcity">Cidade ou bairro</label><input id="pcity" maxlength="60" autocomplete="off"></div>
+      <div><label for="page">Idade</label><input id="page" type="number" min="13" max="120" inputmode="numeric"></div>
+    </div>
+    <label class="chk"><input type="checkbox" id="pshowcity"> Mostrar cidade no perfil público</label>
+    <label class="chk"><input type="checkbox" id="pshowage"> Mostrar idade no perfil público</label>
+    <button class="btn cond" id="psave" type="button">Salvar perfil</button>
+    <p class="hint" id="psaved" role="status" style="margin-top:8px"></p>
+    <button class="btn alt cond" id="pout" type="button">Sair</button>
+  </div>
+</div>
+
+<div id="gate">
+  <div class="gbox">
+    <h1 class="cond">Rockstar<br>Reputation</h1>
+    <div id="glogin">
+      <p class="hint">Missões e reputação para quem você ama.</p>
+      <button class="btn cond" id="gbtn" type="button">Entrar com Google</button>
+      <p class="hint" id="gerr" role="alert"></p>
+    </div>
+    <div id="gonb" hidden>
+      <p class="hint">Escolha seu @ e como quer aparecer. O @ não muda depois.</p>
+      <label for="ghandle">Seu @</label>
+      <input id="ghandle" maxlength="20" autocapitalize="none" autocomplete="off" placeholder="ex: ana_rj">
+      <label for="gname">Nome</label>
+      <input id="gname" maxlength="40" autocomplete="off">
+      <button class="btn cond" id="gsave" type="button">Começar</button>
+      <p class="hint" id="gerr2" role="alert"></p>
+    </div>
   </div>
 </div>
 
@@ -203,7 +257,7 @@ $('types').addEventListener('click', e => {
 });
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
-  $('vlist').hidden = t.dataset.v !== 'list'; $('vnew').hidden = t.dataset.v !== 'new';
+  $('vlist').hidden = t.dataset.v !== 'list'; $('vnew').hidden = t.dataset.v !== 'new'; $('vprof').hidden = t.dataset.v !== 'prof';
   $('sheet').classList.remove('low');
 });
 $('pick').onclick = () => { picking = true; $('sheet').classList.add('low'); $('pickinfo').textContent = 'Toque no mapa para marcar o local.'; };
@@ -225,6 +279,113 @@ $('save').onclick = () => {
   renderAll(); document.querySelector('.tab[data-v="list"]').click();
 };
 renderAll();
+</script>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {getAuth, onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {getFirestore, doc, getDoc, setDoc, runTransaction} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+/* COLE AQUI o firebaseConfig do seu projeto (Configurações do projeto > Seus apps) */
+const FIREBASE_CONFIG = {
+  apiKey: "COLE_AQUI",
+  authDomain: "",
+  projectId: "",
+  storageBucket: "",
+  messagingSenderId: "",
+  appId: ""
+};
+
+const g = id => document.getElementById(id);
+const BANNERS = [
+  'linear-gradient(135deg,#e56fa3,#4f9bc7)', 'linear-gradient(135deg,#f5c542,#e56fa3)',
+  'linear-gradient(135deg,#1c2038,#4f9bc7)', 'linear-gradient(135deg,#5fd08b,#4f9bc7)',
+  'linear-gradient(135deg,#7a3ff2,#e56fa3)', 'linear-gradient(135deg,#ff8a3d,#f5c542)'
+];
+const show = m => { g('gate').hidden = m === 'off'; g('glogin').hidden = m !== 'login'; g('gonb').hidden = m !== 'onboard'; };
+let me = null, selBanner = 0;
+
+const bp = g('bpick');
+BANNERS.forEach((bg, i) => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.style.background = bg; b.setAttribute('aria-label', 'Banner ' + (i + 1));
+  b.onclick = () => { selBanner = i; paintBanner(); };
+  bp.appendChild(b);
+});
+function paintBanner() {
+  g('pbanner').style.background = BANNERS[selBanner];
+  [...bp.children].forEach((b, i) => b.classList.toggle('on', i === selBanner));
+}
+
+if (FIREBASE_CONFIG.apiKey === 'COLE_AQUI') {
+  g('gerr').textContent = 'Falta colar o firebaseConfig no index.html.';
+  g('gbtn').disabled = true; show('login');
+} else {
+  const app = initializeApp(FIREBASE_CONFIG), auth = getAuth(app), db = getFirestore(app);
+
+  async function loadProfile(u) {
+    const s = await getDoc(doc(db, 'users', u.uid));
+    if (!s.exists()) { g('gname').value = u.displayName || ''; show('onboard'); return; }
+    me = s.data();
+    const p = await getDoc(doc(db, 'users', u.uid, 'private', 'details'));
+    const pv = p.exists() ? p.data() : {};
+    g('pnamet').textContent = me.name; g('phandle').textContent = '@' + me.handle;
+    g('pname').value = me.name || ''; g('pbio').value = me.bio || '';
+    g('pcity').value = pv.city || ''; g('page').value = pv.age || '';
+    g('pshowcity').checked = !!me.showCity; g('pshowage').checked = !!me.showAge;
+    if (/^https:\/\//.test(me.photo || '')) g('pphoto').src = me.photo;
+    selBanner = Number.isInteger(me.banner) && BANNERS[me.banner] ? me.banner : 0; paintBanner();
+    show('off');
+  }
+
+  onAuthStateChanged(auth, async u => {
+    if (!u) { show('login'); return; }
+    try { await loadProfile(u); }
+    catch (e) { g('gerr').textContent = 'Erro ao carregar o perfil (' + (e.code || e.message) + ').'; show('login'); }
+  });
+
+  g('gbtn').onclick = async () => {
+    g('gerr').textContent = '';
+    try { await signInWithPopup(auth, new GoogleAuthProvider()); }
+    catch (e) { g('gerr').textContent = 'Não consegui entrar (' + (e.code || e.message) + ').'; }
+  };
+
+  g('gsave').onclick = async () => {
+    const u = auth.currentUser;
+    const h = g('ghandle').value.trim().toLowerCase().replace(/^@/, ''), name = g('gname').value.trim();
+    if (!/^[a-z0-9_]{3,20}$/.test(h)) { g('gerr2').textContent = 'Use de 3 a 20 letras minúsculas, números ou _.'; return; }
+    if (!name) { g('gerr2').textContent = 'Escreva seu nome.'; return; }
+    g('gerr2').textContent = '';
+    try {
+      await runTransaction(db, async tx => {
+        const hr = doc(db, 'handles', h);
+        if ((await tx.get(hr)).exists()) throw new Error('taken');
+        tx.set(hr, {uid: u.uid});
+        tx.set(doc(db, 'users', u.uid), {handle: h, name, photo: u.photoURL || '', banner: 0, bio: '',
+          city: '', age: null, showCity: false, showAge: false, createdAt: Date.now()});
+      });
+      await loadProfile(u);
+    } catch (e) {
+      g('gerr2').textContent = e.message === 'taken' ? 'Esse @ já está em uso.' : 'Erro ao salvar (' + (e.code || e.message) + ').';
+    }
+  };
+
+  g('psave').onclick = async () => {
+    const u = auth.currentUser;
+    const city = g('pcity').value.trim().slice(0, 60);
+    let age = parseInt(g('page').value, 10); if (!(age >= 13 && age <= 120)) age = null;
+    const sc = g('pshowcity').checked, sa = g('pshowage').checked;
+    const pub = {name: g('pname').value.trim().slice(0, 40) || me.name, bio: g('pbio').value.trim().slice(0, 160),
+      banner: selBanner, showCity: sc, showAge: sa, city: sc ? city : '', age: sa ? age : null};
+    try {
+      await setDoc(doc(db, 'users', u.uid), pub, {merge: true});
+      await setDoc(doc(db, 'users', u.uid, 'private', 'details'), {city, age});
+      Object.assign(me, pub); g('pnamet').textContent = me.name; g('psaved').textContent = 'Perfil salvo.';
+    } catch (e) { g('psaved').textContent = 'Erro ao salvar (' + (e.code || e.message) + ').'; }
+  };
+
+  g('pout').onclick = () => signOut(auth);
+}
 </script>
 </body>
 </html>
