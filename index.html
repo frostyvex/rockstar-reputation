@@ -44,6 +44,7 @@ textarea{min-height:64px}
 .acts{display:flex;gap:8px}.acts button{flex:1;padding:9px;border:0;cursor:pointer;font-size:1rem;background:var(--green);color:var(--navy)}
 .acts .x{background:transparent;border:1px solid #3a4070;color:var(--text)}
 .empty{border:1px dashed #3a4070;padding:18px;color:var(--muted)}
+.acts{flex-wrap:wrap}.acts button{min-height:44px}.acts button:disabled{opacity:.5;cursor:default}
 .pin{width:34px;height:34px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--pink);border:3px solid #fff;display:grid;place-items:center;box-shadow:0 2px 6px #0008}
 .pin span{transform:rotate(45deg);font-size:15px;color:#fff;font-weight:700}
 .pin.public{background:var(--gold)}.pin.family{background:var(--water)}.pin.draft{background:#fff}.pin.draft span{color:var(--navy)}
@@ -59,9 +60,18 @@ textarea{min-height:64px}
 .chips{display:flex;gap:6px;margin-top:6px}
 .chip{flex:1;padding:8px 4px;background:#12152b;border:1px solid #3a4070;color:var(--text);cursor:pointer;font:inherit}
 .chip.on{border-color:var(--pink);box-shadow:inset 0 0 0 2px var(--pink)}
-#inbox{position:fixed;inset:0;z-index:8;background:#000b;display:grid;place-items:center;padding:20px}
+#inbox,#pview{position:fixed;inset:0;z-index:8;background:#000b;display:grid;place-items:center;padding:20px}
 .ibox{background:var(--navy);border-top:3px solid var(--pink);padding:16px;width:100%;max-width:380px}
-.ibox h2{margin:6px 0}
+.ibox h2{margin:6px 0}.ibox{max-height:88vh;overflow:auto}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+select{width:100%;padding:11px;min-height:44px;background:#12152b;border:1px solid #3a4070;color:var(--text);font:inherit;border-radius:0}
+.card input:not([type=checkbox]),.card select{margin:6px 0}
+.chk{min-height:44px}.card .chk input{width:22px;height:22px;margin:0 8px 0 0}
+.btn.sm{width:auto;margin-top:6px;min-height:44px;padding:0 14px;font-size:1rem}
+.pal{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.pal button{min-height:44px;font-size:1.3rem;background:#12152b;border:1px solid #3a4070;color:var(--text);cursor:pointer}
+.pal button.on{background:var(--pink);color:var(--navy);border-color:var(--pink)}
+.sec{font-size:1.3rem;margin-top:22px}
 #gate{position:fixed;inset:0;z-index:20;background:linear-gradient(180deg,#1c2038,#3a2468);display:grid;place-items:center;padding:24px}
 .gbox{width:100%;max-width:380px}
 .gbox h1{font-size:3rem;line-height:.95;margin:0 0 12px;color:var(--pink);text-shadow:3px 3px 0 #0006}
@@ -91,11 +101,13 @@ textarea{min-height:64px}
   <div class="tabs">
     <button class="tab cond on" data-v="list">Missões</button>
     <button class="tab cond" data-v="new">Nova missão</button>
+    <button class="tab cond" data-v="swap">Trocas</button>
     <button class="tab cond" data-v="prof">Perfil</button>
   </div>
 
   <div id="vlist">
     <h2 class="cond">Suas missões</h2>
+    <div class="types" id="segs" style="margin-bottom:10px"><button class="type on" data-s="in" type="button">Recebidas</button><button class="type" data-s="out" type="button">Enviadas</button><button class="type" data-s="pub" type="button">Públicas</button></div>
     <div id="list"></div>
   </div>
 
@@ -120,16 +132,26 @@ textarea{min-height:64px}
       <div><label for="m">Prazo (minutos)</label><input id="m" type="number" min="1" placeholder="Sem prazo" inputmode="numeric"></div>
     </div>
     <div id="slotrow" hidden><label for="slots">Quantas pessoas podem pegar</label><input id="slots" type="number" min="1" value="1" inputmode="numeric"></div>
-    <label class="chk" id="privrow"><input type="checkbox" id="priv"> Missão privada (só o alvo vê)</label>
-    <div id="tgtrow" hidden><label for="tgt">@ do alvo</label><input id="tgt" list="mock" maxlength="20" autocapitalize="none" autocomplete="off" placeholder="ex: ana_rj"><datalist id="mock"><option value="ana_rj"><option value="bia_mello"><option value="caio_sp"><option value="duda_zl"></datalist></div>
+    <div id="tgtrow"><label for="tgt">@ do alvo</label><input id="tgt" maxlength="21" autocapitalize="none" autocomplete="off" placeholder="ex: ana_rj"></div>
     <button class="btn alt cond" id="pick" type="button">Marcar local no mapa</button>
     <p class="hint" id="pickinfo" style="margin-top:8px">Sem local marcado: usa o centro do mapa.</p>
     <button class="btn cond" id="save" type="button">Criar missão</button>
     <button class="btn alt cond" id="saveshare" type="button">Criar e compartilhar</button>
+    <p class="hint" id="nmsg" role="alert" style="margin-top:8px"></p>
     <p class="hint" style="margin-top:8px">Cada missão cumprida vale 1 ♛.</p>
   </div>
 
+  <div id="vswap" hidden>
+    <h2 class="cond">Trocas</h2>
+    <p class="hint">Itens e pedidos são privados: só você e a outra pessoa veem.</p>
+    <div class="types" id="wsegs" style="margin-bottom:10px"><button class="type on" data-w="mine" type="button">Minha loja</button><button class="type" data-w="shop" type="button">Lojas que posso ver</button></div>
+    <div id="wbody"></div>
+  </div>
+
   <div id="vprof" hidden>
+    <label for="vsrch">Ver perfil de @</label>
+    <div class="row"><input id="vsrch" maxlength="21" autocapitalize="none" autocomplete="off" placeholder="ex: ana_rj"><button class="btn alt cond" id="vgo" type="button" style="margin-top:0;flex:0 0 auto;width:auto;padding:0 16px;min-height:44px">Ver</button></div>
+    <p class="hint" id="vmsg" role="alert" style="margin:6px 0 0"></p>
     <div class="pbanner" id="pbanner"></div>
     <div class="phead">
       <img id="pphoto" class="pphoto" alt="Sua foto" referrerpolicy="no-referrer">
@@ -152,11 +174,35 @@ textarea{min-height:64px}
     </div>
     <label class="chk"><input type="checkbox" id="pshowcity"> Mostrar cidade no perfil público</label>
     <label class="chk"><input type="checkbox" id="pshowage"> Mostrar idade no perfil público</label>
+    <h2 class="cond sec">Meu coração</h2>
+    <div id="hbox"></div>
+    <h2 class="cond sec">Redes sociais</h2>
+    <p class="hint">Até 10. Cada rede só aparece no perfil público se você marcar.</p>
+    <div id="nlist"></div>
+    <p class="hint" id="nerr" role="alert"></p>
+    <button class="btn alt cond" id="nadd" type="button">Adicionar rede</button>
+    <h2 class="cond sec">Grupos</h2>
+    <div id="glist"></div>
+    <button class="btn alt cond" id="gnew" type="button">Criar grupo</button>
+    <div id="gcreate" class="card" hidden>
+      <label for="gpname">Nome do grupo (1 a 30 caracteres)</label><input id="gpname" maxlength="30" autocomplete="off">
+      <label>Emoji</label><div class="pal" id="gpal"></div>
+      <label for="gother">Outro (exatamente 1 símbolo)</label><input id="gother" autocomplete="off">
+      <button class="btn cond" id="gmk" type="button">Criar</button>
+      <div id="gcodebox" hidden><label>Código do grupo</label><div class="cond" id="gcode" style="font-size:1.8rem;letter-spacing:.15em"></div><button class="btn alt sm cond" id="gcopy" type="button">Copiar código</button></div>
+    </div>
+    <label for="gjoin">Entrar com código</label>
+    <div class="row"><input id="gjoin" maxlength="6" autocapitalize="none" autocomplete="off" placeholder="6 caracteres"><button class="btn alt cond" id="gjoinb" type="button" style="margin-top:0;flex:0 0 auto;width:auto;padding:0 16px;min-height:44px">Entrar</button></div>
+    <p class="hint" id="gmsg" role="status"></p>
+    <h2 class="cond sec">Como as pessoas veem seu perfil</h2>
+    <div class="card" id="ppreview" style="border-left-color:#3a4070"></div>
     <button class="btn cond" id="psave" type="button">Salvar perfil</button>
     <p class="hint" id="psaved" role="status" style="margin-top:8px"></p>
     <button class="btn alt cond" id="pout" type="button">Sair</button>
   </div>
 </div>
+
+<div id="pview" hidden><div class="ibox"><div id="pvbody"></div><button class="btn alt cond" id="pvclose" type="button">Fechar</button></div></div>
 
 <div id="inbox" hidden><div class="ibox"><div class="cond" style="color:var(--pink)">Nova missão recebida</div><h2 class="cond" id="ibt"></h2><div class="meta" id="ibm"></div><div class="meta" id="ibd"></div><div class="acts"><button class="cond" id="ibok" type="button">Aceitar</button><button class="x cond" id="ibno" type="button">Recusar</button></div></div></div>
 
@@ -188,11 +234,22 @@ const ICONS = {errands:{e:'💲',n:'Errands'},fitness:{e:'🏋️',n:'Fitness'},
 let curIcon = 'home';
 const TYPES = {lover:{ic:'♥',unit:'corações',key:'h'}, family:{ic:'★',unit:'estrelas',key:'s'}, public:{ic:'∞',unit:'elos',key:'m'}};
 
-/* ---------- dados (local por enquanto; fase 2 troca por banco online) ---------- */
-const load = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) || def; } catch { return def; } };
-let M = load('gta_missions', []);
-let S = load('gta_score', {h:0, s:0, m:0, c:0});
-const save = () => { try { localStorage.setItem('gta_missions', JSON.stringify(M)); localStorage.setItem('gta_score', JSON.stringify(S)); } catch {} };
+/* ---------- missões no Firestore (fase 3) ----------
+   Limitação conhecida: sem Cloud Functions, o sistema confia no criador para confirmar a missão.
+   É intencional entre pessoas próximas. Saldos e coroas são calculados das missões confirmadas. */
+try { localStorage.removeItem('gta_missions'); localStorage.removeItem('gta_score'); } catch {}
+const SRC = {to:new Map(), from:new Map(), claim:new Map(), pub:new Map()}, TOASTED = new Set();
+let unsubs = [], started = '', seg = 'in', crownN = 0, ct, HND = {}, inboxMode = '', inboxM = null, tick = 0;
+const rd = () => window.RR, ME = () => window.RR && window.RR.uid();
+const arr = v => Array.isArray(v) ? v : [];
+const norm = (id, d) => ({...d, id, claimedBy:arr(d.claimedBy), requested:arr(d.requested), doneBy:arr(d.doneBy)});
+const allM = () => { const o = new Map(); Object.values(SRC).forEach(mp => mp.forEach((v, k) => o.set(k, v))); return [...o.values()]; };
+const seenSet = () => { try { return new Set(JSON.parse(localStorage.getItem('rr_seen')) || []); } catch { return new Set(); } };
+const markSeen = id => { const x = seenSet(); x.add(id); try { localStorage.setItem('rr_seen', JSON.stringify([...x].slice(-200))); } catch {} };
+const isExp = m => !!m.deadline && m.deadline <= Date.now() && !m.doneBy.length && m.status === 'open';
+const errTxt = e => e && e.code === 'permission-denied' ? 'sem permissão ou sem vagas' : ((e && (e.code || e.message)) || 'erro');
+const upd = (id, data) => { const R = rd(); return R.fb.updateDoc(R.fb.doc(R.db, 'missions', id), data); };
+const claimM = m => upd(m.id, {claimedBy:[...m.claimedBy, ME()]});
 
 /* ---------- mapa estilo GTA ---------- */
 const C = {land:'#c6c9d6', water:'#4f9bc7', park:'#8fb07a', sand:'#e8d79a', road:'#f4f4fa', casing:'#aeb2c4', bld:'#b6b9cc', navy:'#1c2038'};
@@ -227,41 +284,87 @@ map.addControl(new maplibregl.NavigationControl({showCompass:false}), 'top-right
 let markers = [], draft = null, picking = false, draftMarker = null;
 const pinEl = (cls, ic) => { const e = document.createElement('div'); e.className = 'pin ' + cls; e.innerHTML = '<span>' + ic + '</span>'; return e; };
 function renderMarkers() {
-  markers.forEach(m => m.remove()); markers = [];
-  M.filter(m => m.status === 'open').forEach(m => {
-    const T = TYPES[m.type];
+  markers.forEach(m => m.remove()); markers = []; const me = ME(); if (!me) return;
+  allM().filter(m => m.status === 'open' && !isExp(m) && m.from !== me && (m.to === me || m.claimedBy.includes(me) || m.public) && isFinite(m.lng) && isFinite(m.lat)).forEach(m => {
+    const T = TYPES[m.type] || TYPES.lover;
     const pop = new maplibregl.Popup({closeButton:false, offset:26})
-      .setHTML('<div class="cond" style="font-size:1.1rem">' + esc(m.t) + '</div><div style="color:#9aa0c4;font-size:.85rem;margin-top:3px">+' + m.r + ' ' + T.unit + '</div>');
-    markers.push(new maplibregl.Marker({element:pinEl(m.type, (m.icon && ICONS[m.icon]) ? ICONS[m.icon].e : T.ic), anchor:'bottom'}).setLngLat([m.lng, m.lat]).setPopup(pop).addTo(map));
+      .setHTML('<div class="cond" style="font-size:1.1rem">' + esc(m.title) + '</div><div style="color:#9aa0c4;font-size:.85rem;margin-top:3px">+' + m.reward + ' ' + T.unit + '</div>');
+    markers.push(new maplibregl.Marker({element:pinEl(m.type, ICONS[m.icon] ? ICONS[m.icon].e : T.ic), anchor:'bottom'}).setLngLat([m.lng, m.lat]).setPopup(pop).addTo(map));
   });
 }
 
 /* ---------- lista ---------- */
 const fmt = ms => { const s = Math.max(0, Math.ceil(ms/1000)); return Math.floor(s/60) + ':' + String(s%60).padStart(2,'0'); };
+const btnH = (cls, act, id, txt, u, dis) => '<button class="' + cls + ' cond"' + (dis ? ' disabled' : '') + ' data-a="' + act + '" data-id="' + esc(id) + '"' + (u ? ' data-u="' + esc(u) + '"' : '') + '>' + txt + '</button>';
+function hname(m, u) {
+  if (m.to === u) return m.toHandle || '';
+  if (HND[u]) return HND[u];
+  HND[u] = '…'; const R = rd();
+  R.fb.getDoc(R.fb.doc(R.db, 'users', u)).then(x => { HND[u] = x.exists() ? String(x.data().handle || '') : u.slice(0, 6); renderList(); }).catch(() => {});
+  return HND[u];
+}
 function renderList() {
-  const el = $('list');
-  if (!M.length) { el.innerHTML = '<div class="empty">Nenhuma missão ainda. Toque em Nova missão.</div>'; return; }
-  el.innerHTML = M.slice().reverse().map(m => {
-    const T = TYPES[m.type];
-    const st = m.status === 'done' ? 'Cumprida' : m.status === 'failed' ? 'Falhou' : (m.type === 'public' && m.slots > 1 ? 'Vagas: ' + m.slots + ' · ' : '') + (m.deadline ? 'Tempo: <span data-dl="' + m.deadline + '">' + fmt(m.deadline - Date.now()) + '</span>' : 'Sem prazo');
-    return '<div class="card ' + m.type + ' ' + m.status + '"><h3 class="cond">' + ((m.icon && ICONS[m.icon]) ? ICONS[m.icon].e + ' ' : '') + esc(m.t) + (m.for ? ' → ' + esc(m.for) : '') + (m.priv ? ' (privada' + (m.to ? ' para @' + esc(m.to) : '') + ')' : '') + '</h3>' +
-      '<div class="meta">' + esc(m.d || '') + '</div><div class="meta"><span class="rw">+' + m.r + ' ' + T.ic + '</span> · ' + st + '</div>' +
-      (m.status === 'open' ? '<div class="acts"><button class="cond" data-ok="' + m.id + '">Cumprir</button><button class="x cond" data-go="' + m.id + '">Ver no mapa</button><button class="x cond" data-sh="' + m.id + '">Compartilhar</button><button class="x cond" data-del="' + m.id + '">Apagar</button></div>' : '<div class="acts"><button class="x cond" data-del="' + m.id + '">Apagar</button></div>') + '</div>';
+  const el = $('list'), me = ME(); if (!me) { el.innerHTML = ''; return; }
+  document.querySelectorAll('#segs .type').forEach(b => b.classList.toggle('on', b.dataset.s === seg));
+  const L = allM().filter(m => seg === 'in' ? (m.to === me || m.claimedBy.includes(me)) : seg === 'out' ? m.from === me : (m.public && m.from !== me && m.status === 'open'))
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  if (!L.length) { el.innerHTML = '<div class="empty">' + (seg === 'in' ? 'Nenhuma missão recebida.' : seg === 'out' ? 'Você ainda não enviou missões.' : 'Nenhuma missão pública agora.') + '</div>'; return; }
+  el.innerHTML = L.map(m => {
+    const T = TYPES[m.type] || TYPES.lover, ex = isExp(m), open = m.status === 'open' && !ex, mine = m.from === me;
+    const st = m.status === 'done' ? 'Cumprida' : m.status === 'canceled' ? 'Cancelada' : m.status === 'declined' ? 'Recusada' : ex ? 'Expirada'
+      : (m.deadline ? 'Tempo: <span data-dl="' + m.deadline + '">' + fmt(m.deadline - Date.now()) + '</span>' : 'Sem prazo');
+    const who = mine ? (m.public ? '' : ' · para @' + esc(m.toHandle || '')) : ' · de @' + esc(m.fromHandle || '');
+    let acts = '';
+    if (mine) {
+      m.requested.forEach(u => { acts += btnH('', 'cf', m.id, 'Confirmar @' + esc(hname(m, u)), u); });
+      if (m.status === 'open' && !m.doneBy.length) acts += btnH('x', 'cancel', m.id, 'Cancelar missão');
+      if (!m.doneBy.length) acts += btnH('x', 'del', m.id, 'Apagar');
+    } else if (m.to === me || m.claimedBy.includes(me)) {
+      if (m.doneBy.includes(me)) acts += '<div class="meta">Confirmada ✓</div>';
+      else if (m.requested.includes(me)) acts += btnH('', 'noop', m.id, 'Aguardando confirmação', '', true);
+      else if (ex) acts += btnH('', 'noop', m.id, 'Expirada', '', true);
+      else if (open) acts += btnH('', 'req', m.id, 'Cumpri');
+    } else if (m.public && open && m.claimedBy.length < m.slots) acts += btnH('', 'claim', m.id, 'Pegar missão');
+    acts += btnH('x', 'go', m.id, 'Ver no mapa'); if (m.public) acts += btnH('x', 'sh', m.id, 'Compartilhar');
+    return '<div class="card ' + esc(m.type) + ' ' + esc(m.status) + '"><h3 class="cond">' + (ICONS[m.icon] ? ICONS[m.icon].e + ' ' : '') + esc(m.title) + (m.forName ? ' → ' + esc(m.forName) : '') + '</h3>' +
+      '<div class="meta">' + esc(m.details || '') + '</div><div class="meta">' + (m.public ? 'Vagas: ' + m.claimedBy.length + '/' + m.slots + ' · ' : '') +
+      '<span class="rw">+' + m.reward + ' ' + T.ic + '</span> · ' + st + who + '</div><div class="acts">' + acts + '</div></div>';
   }).join('');
 }
-function renderScore() { $('sh').textContent = S.h; $('ss').textContent = S.s; $('sm').textContent = S.m; $('sc').textContent = S.c || 0; }
+function renderScore() {
+  const me = ME(), S = {h:0, s:0, m:0};
+  allM().forEach(m => { if (m.doneBy.includes(me) && TYPES[m.type]) S[TYPES[m.type].key] += m.reward; });
+  $('sh').textContent = S.h; $('ss').textContent = S.s; $('sm').textContent = S.m; $('sc').textContent = crownN;
+}
 const renderAll = () => { renderList(); renderMarkers(); renderScore(); };
-
-$('list').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.ok) {
-    const m = M.find(x => x.id === b.dataset.ok); if (!m) return;
-    m.status = 'done'; S[TYPES[m.type].key] += m.r; S.c = (S.c || 0) + 1; save(); renderAll();
-    toast('Missão cumprida', '+' + m.r + ' ' + TYPES[m.type].unit + '  ·  +1 ♛', '#5fd08b');
-  } else if (b.dataset.del) { M = M.filter(x => x.id !== b.dataset.del); save(); renderAll(); }
-  else if (b.dataset.sh) { shareMission(M.find(x => x.id === b.dataset.sh)); }
-  else if (b.dataset.go) { const m = M.find(x => x.id === b.dataset.go); map.flyTo({center:[m.lng, m.lat], zoom:15.5}); $('sheet').classList.add('low'); }
+function crownSoon() {
+  clearTimeout(ct);
+  ct = setTimeout(async () => { const R = rd(), me = ME(); if (!me) return; const F = R.fb;
+    try { crownN = (await F.getCountFromServer(F.query(F.collection(R.db, 'missions'), F.where('doneBy', 'array-contains', me)))).data().count; } catch {}
+    renderScore(); }, 400);
+}
+async function confirmM(m, u) {
+  const R = rd(), F = R.fb, ref = F.doc(R.db, 'missions', m.id), done = [...m.doneBy, u], req = m.requested.filter(x => x !== u);
+  const data = {doneBy:done, requested:req, ...(!m.public || done.length >= m.slots ? {status:'done'} : {})};
+  if (!m.public) { await F.updateDoc(ref, data); return; }
+  const wb = F.writeBatch(R.db); wb.update(ref, data);
+  wb.set(F.doc(R.db, 'publicDone', m.id + '_' + u), {uid:u, missionId:m.id, from:ME(), at:Date.now()}); await wb.commit();
+}
+$('list').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b || !b.dataset.a) return;
+  const R = rd(), me = ME(), m = allM().find(x => x.id === b.dataset.id), a = b.dataset.a; if (!m) return;
+  if (a === 'del' && b.dataset.arm !== '1') { b.dataset.arm = '1'; b.textContent = 'Toque de novo para apagar'; setTimeout(() => { b.dataset.arm = ''; b.textContent = 'Apagar'; }, 4000); return; }
+  try {
+    if (a === 'go') { map.flyTo({center:[m.lng, m.lat], zoom:15.5}); $('sheet').classList.add('low'); }
+    else if (a === 'sh') await shareMission(m);
+    else if (a === 'req') await upd(m.id, {requested:[...m.requested, me]});
+    else if (a === 'claim') await claimM(m);
+    else if (a === 'cancel') await upd(m.id, {status:'canceled'});
+    else if (a === 'del') await R.fb.deleteDoc(R.fb.doc(R.db, 'missions', m.id));
+    else if (a === 'cf') await confirmM(m, b.dataset.u);
+  } catch (err) { toast('Não deu certo', errTxt(err), '#ff5a6a'); }
 });
+$('segs').addEventListener('click', e => { const b = e.target.closest('.type'); if (!b) return; seg = b.dataset.s; renderList(); });
 
 /* ---------- toast e prazo ---------- */
 let tt;
@@ -270,10 +373,8 @@ function toast(a, b, color) {
   clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 2600);
 }
 setInterval(() => {
-  let failed = null;
-  M.forEach(m => { if (m.status === 'open' && m.deadline && m.deadline <= Date.now()) { m.status = 'failed'; failed = m; } });
-  if (failed) { save(); renderAll(); toast('Missão falhou', failed.t, '#ff5a6a'); return; }
-  document.querySelectorAll('[data-dl]').forEach(s => s.textContent = fmt(+s.dataset.dl - Date.now()));
+  document.querySelectorAll('[data-dl]').forEach(x => x.textContent = fmt(+x.dataset.dl - Date.now()));
+  if (++tick % 15 === 0) renderAll();
 }, 1000);
 
 /* ---------- formulário ---------- */
@@ -281,17 +382,14 @@ let curType = 'lover';
 $('types').addEventListener('click', e => {
   const b = e.target.closest('.type'); if (!b) return;
   curType = b.dataset.t;
-  document.querySelectorAll('.type').forEach(x => x.classList.toggle('on', x === b));
-  $('privrow').hidden = curType === 'public';
-  if (curType === 'public') $('priv').checked = false;
-  $('tgtrow').hidden = !$('priv').checked;
+  document.querySelectorAll('#types .type').forEach(x => x.classList.toggle('on', x === b));
+  $('tgtrow').hidden = curType === 'public';
 });
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
-  $('vlist').hidden = t.dataset.v !== 'list'; $('vnew').hidden = t.dataset.v !== 'new'; $('vprof').hidden = t.dataset.v !== 'prof';
+  $('vlist').hidden = t.dataset.v !== 'list'; $('vnew').hidden = t.dataset.v !== 'new'; $('vprof').hidden = t.dataset.v !== 'prof'; $('vswap').hidden = t.dataset.v !== 'swap';
   $('sheet').classList.remove('low');
 });
-$('priv').onchange = () => { $('tgtrow').hidden = !$('priv').checked; };
 $('pick').onclick = () => { picking = true; $('sheet').classList.add('low'); $('pickinfo').textContent = 'Toque no mapa para marcar o local.'; };
 map.on('click', e => {
   if (!picking) return;
@@ -300,22 +398,33 @@ map.on('click', e => {
   draftMarker = new maplibregl.Marker({element:pinEl('draft', '+'), anchor:'bottom'}).setLngLat(e.lngLat).addTo(map);
   $('pickinfo').textContent = 'Local marcado.'; $('sheet').classList.remove('low');
 });
-const doSave = () => {
-  const t = $('t').value.trim(); if (!t) { alert('Dê um nome à missão.'); return; }
-  const tgt = $('tgt').value.trim().toLowerCase().replace(/^@/, '');
-  if ($('priv').checked && !/^[a-z0-9_]{3,20}$/.test(tgt)) { alert('Informe o @ do alvo (3 a 20 letras minúsculas, números ou _).'); return; }
-  const c = map.getCenter(), pos = draft || {lng:c.lng, lat:c.lat}, min = parseInt($('m').value, 10);
-  M.push({id:String(Date.now()), t, d:$('d').value.trim(), type:curType, priv:$('priv').checked, to:$('priv').checked ? tgt : '',
-    icon:curIcon, for:$('for').value.trim().slice(0, 40), slots: curType === 'public' ? Math.max(1, parseInt($('slots').value, 10) || 1) : 1,
-    r:Math.max(1, parseInt($('r').value, 10) || 1), lng:pos.lng, lat:pos.lat,
-    deadline: min > 0 ? Date.now() + min*60000 : null, status:'open'});
-  save(); draft = null; if (draftMarker) { draftMarker.remove(); draftMarker = null; }
-  $('t').value = ''; $('d').value = ''; $('tgt').value = ''; $('priv').checked = false; $('tgtrow').hidden = true; $('m').value = ''; $('for').value = ''; $('slots').value = 1; $('pickinfo').textContent = 'Sem local marcado: usa o centro do mapa.';
-  renderAll(); document.querySelector('.tab[data-v="list"]').click();
-  return M[M.length - 1];
+let saving = false;
+const doSave = async () => {
+  const msg = $('nmsg'); msg.textContent = ''; const R = rd(), me = ME(); if (!me || saving) return null;
+  const title = $('t').value.trim().slice(0, 80); if (!title) { msg.textContent = 'Dê um nome à missão.'; return null; }
+  const pub = curType === 'public'; let to = null, toHandle = ''; saving = true;
+  try {
+    if (!pub) {
+      toHandle = $('tgt').value.trim().toLowerCase().replace(/^@/, '');
+      if (!/^[a-z0-9_]{3,20}$/.test(toHandle)) { msg.textContent = 'Informe o @ de quem vai receber (3 a 20 letras minúsculas, números ou _).'; return null; }
+      const hs = await R.fb.getDoc(R.fb.doc(R.db, 'handles', toHandle));
+      if (!hs.exists()) { msg.textContent = '@ não existe.'; return null; }
+      to = hs.data().uid; if (to === me) { msg.textContent = 'Escolha outra pessoa.'; return null; }
+    }
+    const c = map.getCenter(), pos = draft || {lng:c.lng, lat:c.lat}, min = parseInt($('m').value, 10);
+    const m = {from:me, fromHandle:R.me().handle, type:curType, public:pub, to, toHandle, title, details:$('d').value.trim().slice(0, 300), icon:curIcon, forName:$('for').value.trim().slice(0, 40),
+      reward:Math.min(999, Math.max(1, parseInt($('r').value, 10) || 1)), slots:pub ? Math.min(50, Math.max(1, parseInt($('slots').value, 10) || 1)) : 1,
+      lat:pos.lat, lng:pos.lng, deadline:min > 0 ? Date.now() + min*60000 : null, status:'open', claimedBy:[], requested:[], doneBy:[], createdAt:Date.now()};
+    const ref = await R.fb.addDoc(R.fb.collection(R.db, 'missions'), m);
+    draft = null; if (draftMarker) { draftMarker.remove(); draftMarker = null; }
+    $('t').value = ''; $('d').value = ''; $('tgt').value = ''; $('m').value = ''; $('for').value = ''; $('slots').value = 1; $('pickinfo').textContent = 'Sem local marcado: usa o centro do mapa.';
+    seg = 'out'; document.querySelector('.tab[data-v="list"]').click(); renderList();
+    return {...m, id:ref.id};
+  } catch (e) { msg.textContent = 'Não consegui criar (' + errTxt(e) + ').'; return null; }
+  finally { saving = false; }
 };
 $('save').onclick = () => { doSave(); };
-$('saveshare').onclick = () => { const m = doSave(); if (m) shareMission(m); };
+$('saveshare').onclick = async () => { const m = await doSave(); if (!m) return; if (m.public) shareMission(m); else toast('Missão criada', 'Só públicas têm link para compartilhar', '#f5c542'); };
 
 /* ---------- ícones, recompensa rápida, vagas ---------- */
 $('icons').innerHTML = Object.keys(ICONS).map(k => '<button type="button" class="ico cond' + (k === curIcon ? ' on' : '') + '" data-i="' + k + '"><span>' + ICONS[k].e + '</span>' + ICONS[k].n + '</button>').join('');
@@ -326,43 +435,69 @@ $('chips').addEventListener('click', e => { const b = e.target.closest('.chip');
 $('r').addEventListener('input', () => document.querySelectorAll('.chip').forEach(x => x.classList.remove('on')));
 $('types').addEventListener('click', () => { $('slotrow').hidden = curType !== 'public'; });
 
-/* ---------- compartilhar missão (link com a missão dentro) ---------- */
-const enc = o => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const dec = x => JSON.parse(decodeURIComponent(escape(atob(x.replace(/-/g, '+').replace(/_/g, '/')))));
+/* ---------- compartilhar (só públicas) e caixa de entrada ---------- */
 async function shareMission(m) {
-  if (!m) return;
-  const pack = {t:m.t, d:m.d, type:m.type, r:m.r, icon:m.icon, for:m.for, slots:m.slots, lng:m.lng, lat:m.lat, priv:m.priv, to:m.to};
-  const url = location.origin + location.pathname + '#m=' + enc(pack), T = TYPES[m.type];
-  const text = (m.icon && ICONS[m.icon] ? ICONS[m.icon].e + ' ' : '') + m.t + ' (+' + m.r + ' ' + T.ic + ' +1 ♛)';
+  const url = location.origin + location.pathname + '#p=' + m.id, T = TYPES[m.type];
+  const text = (ICONS[m.icon] ? ICONS[m.icon].e + ' ' : '') + m.title + ' (+' + m.reward + ' ' + T.ic + ' +1 ♛)';
   try {
     if (navigator.share) { await navigator.share({title:'Rockstar Reputation', text, url}); return; }
     await navigator.clipboard.writeText(text + '\n' + url); toast('Link copiado', 'Cole onde quiser', '#f5c542');
-  } catch (e) { if (e && e.name === 'AbortError') return; prompt('Copie o link da missão:', url); }
+  } catch (e) { if (e && e.name === 'AbortError') return; toast('Copie o link', url, '#f5c542'); }
 }
-let incoming = null;
-function readIncoming() {
-  const h = location.hash.match(/^#m=([\w-]+)$/); if (!h) return;
-  try {
-    const x = dec(h[1]), str = (v, n) => String(v || '').slice(0, n), num = v => Math.max(1, Math.min(999, parseInt(v, 10) || 1));
-    if (!TYPES[x.type] || !isFinite(x.lng) || !isFinite(x.lat)) return;
-    incoming = {t:str(x.t, 80) || 'Missão', d:str(x.d, 300), type:x.type, r:num(x.r), icon:ICONS[x.icon] ? x.icon : 'home', for:str(x.for, 40),
-      slots:num(x.slots), lng:+x.lng, lat:+x.lat, priv:!!x.priv, to:str(x.to, 20)};
-    $('ibt').textContent = (ICONS[incoming.icon].e) + ' ' + incoming.t;
-    $('ibm').textContent = '+' + incoming.r + ' ' + TYPES[incoming.type].unit + ' · +1 ♛' + (incoming.for ? ' · para ' + incoming.for : '');
-    $('ibd').textContent = incoming.d; $('inbox').hidden = false;
-  } catch {}
+function showInbox(m, mode) {
+  inboxMode = mode; inboxM = m; const T = TYPES[m.type] || TYPES.lover;
+  $('ibt').textContent = (ICONS[m.icon] ? ICONS[m.icon].e + ' ' : '') + m.title;
+  $('ibm').textContent = (m.fromHandle ? '@' + m.fromHandle + ' · ' : '') + '+' + m.reward + ' ' + T.unit + ' · +1 ♛' + (m.forName ? ' · para ' + m.forName : '');
+  $('ibd').textContent = m.details || '';
+  $('ibok').textContent = mode === 'in' ? 'Aceitar' : 'Pegar missão'; $('ibno').textContent = mode === 'in' ? 'Recusar' : 'Fechar';
+  $('inbox').hidden = false;
 }
-const closeInbox = () => { incoming = null; $('inbox').hidden = true; history.replaceState(null, '', location.pathname); };
-$('ibok').onclick = () => { if (!incoming) return; M.push({...incoming, id:String(Date.now()), deadline:null, status:'open'}); save(); renderAll(); closeInbox(); toast('Missão aceita', 'Está na sua lista', '#5fd08b'); };
-$('ibno').onclick = closeInbox;
-readIncoming();
+function checkInbox() {
+  if (inboxMode) return; const me = ME(), seen = seenSet();
+  const m = allM().filter(x => x.to === me && x.status === 'open' && !seen.has(x.id)).sort((a, b) => a.createdAt - b.createdAt)[0];
+  if (m) showInbox(m, 'in');
+}
+function closeInbox() { $('inbox').hidden = true; inboxMode = ''; inboxM = null; if (/^#p=/.test(location.hash)) history.replaceState(null, '', location.pathname); checkInbox(); }
+$('ibok').onclick = async () => {
+  const m = inboxM; if (!m) return;
+  if (inboxMode === 'in') { markSeen(m.id); closeInbox(); return; }
+  try { await claimM(m); toast('Missão pega', 'Está em Recebidas', '#5fd08b'); closeInbox(); } catch (e) { toast('Não deu para pegar', errTxt(e), '#ff5a6a'); }
+};
+$('ibno').onclick = async () => {
+  const m = inboxM; if (!m) return;
+  if (inboxMode === 'in') { markSeen(m.id); try { await upd(m.id, {status:'declined'}); } catch (e) { toast('Erro', errTxt(e), '#ff5a6a'); } }
+  closeInbox();
+};
+async function handleLink() {
+  const h = location.hash.match(/^#p=([A-Za-z0-9]{10,40})$/); if (!h || inboxMode) return;
+  try { const R = rd(), x = await R.fb.getDoc(R.fb.doc(R.db, 'missions', h[1]));
+    if (x.exists() && x.data().public === true && x.data().status === 'open' && !inboxMode) showInbox(norm(x.id, x.data()), 'link'); } catch {}
+}
+function startMissions() {
+  const R = rd(), me = R && R.uid(); if (!me || started === me) return;
+  started = me; unsubs.forEach(u => u()); Object.values(SRC).forEach(x => x.clear()); crownN = 0;
+  const F = R.fb, col = F.collection(R.db, 'missions'), W = F.where;
+  const qs = {to:F.query(col, W('to', '==', me)), from:F.query(col, W('from', '==', me)), claim:F.query(col, W('claimedBy', 'array-contains', me)), pub:F.query(col, W('public', '==', true), F.limit(50))};
+  unsubs = Object.keys(qs).map(k => F.onSnapshot(qs[k], snap => {
+    snap.docChanges().forEach(ch => {
+      const id = ch.doc.id, prev = SRC[k].get(id);
+      if (ch.type === 'removed') { SRC[k].delete(id); return; }
+      const d = norm(id, ch.doc.data()); SRC[k].set(id, d);
+      if (ch.type === 'modified' && d.from !== me && d.doneBy.includes(me) && !(prev && prev.doneBy.includes(me)) && !TOASTED.has(id)) {
+        TOASTED.add(id); const T = TYPES[d.type] || TYPES.lover; toast('Missão confirmada', '+' + d.reward + ' ' + T.ic + ' · +1 ♛', '#5fd08b'); }
+    });
+    renderAll(); checkInbox(); crownSoon();
+  }, e => toast('Erro nas missões', errTxt(e), '#ff5a6a')));
+  handleLink();
+}
+document.addEventListener('rr-ready', startMissions);
 renderAll();
 </script>
 
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {getAuth, onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import {getFirestore, doc, getDoc, setDoc, runTransaction} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import {getFirestore, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc, query, collection, where, limit, onSnapshot, getCountFromServer, writeBatch, serverTimestamp, runTransaction} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 /* COLE AQUI o firebaseConfig do seu projeto (Configurações do projeto > Seus apps) */
 const FIREBASE_CONFIG = {
@@ -404,25 +539,147 @@ function paintBanner() {
   [...bp.children].forEach((b, i) => b.classList.toggle('on', i === selBanner));
 }
 
+/* ---------- fase 1: redes, grupos, privacidade ---------- */
+const VIS_DEFAULT = 'me', VIS_OPTS = [{v:'me', l:'Só eu'}, {v:'public', l:'Mostrar no perfil'}];
+const PUBV = 'public', visOk = v => VIS_OPTS.some(o => o.v === v) ? v : VIS_DEFAULT;
+const NETS = {
+  instagram:{n:'Instagram', u:x => 'https://instagram.com/' + x}, x:{n:'X', u:x => 'https://x.com/' + x},
+  facebook:{n:'Facebook', u:x => 'https://facebook.com/' + x}, youtube:{n:'YouTube', u:x => 'https://youtube.com/@' + x},
+  discord:{n:'Discord', text:true}, site:{n:'Site / Linktree', full:true}
+};
+const PAL = [...'⌂♡★☾☀♪⚑✿⚓✚♞☕✈⚒☘♠◈❖☂✂☎⚐✦♢'];
+let LINKS = [], GROUPS = [], gEmoji = PAL[0], MYUID = '';
+const API = {};
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+function normNet(k, raw) {
+  const n = NETS[k]; let v = String(raw || '').trim();
+  if (!n) return {err:'Rede inválida.'};
+  if (n.text) return v && v.length <= 40 ? {v} : {err:'Escreva de 1 a 40 caracteres.'};
+  if (n.full) { let ok = /^https:\/\/\S+$/.test(v) && v.length <= 200; try { new URL(v); } catch { ok = false; }
+    return ok ? {v} : {err:'O link precisa começar com https://, sem espaços (máx. 200).'}; }
+  v = v.replace(/^@/, '');
+  return /^[A-Za-z0-9._-]{1,40}$/.test(v) ? {v} : {err:'Use só letras, números, ponto, _ ou - (máx. 40), sem espaços nem http://.'};
+}
+const hrefOf = (k, v) => { const n = NETS[k]; if (!n || n.text) return ''; const r = normNet(k, v); return r.err ? '' : (n.full ? r.v : n.u(r.v)); };
+const pubGroupsOf = () => GROUPS.filter(x => x.vis === PUBV).map(({gid, name, emoji}) => ({gid, name, emoji}));
+
+function renderPublicProfile(box, uid, d) {
+  box.textContent = ''; box.dataset.uid = uid || ''; const tok = box._t = (box._t || 0) + 1;
+  const ban = el('div', 'pbanner'), bi = d.bannerImg || '';
+  ban.style.margin = '0';
+  ban.style.background = /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(bi) ? 'center/cover url(' + bi + ')' : BANNERS[Number.isInteger(d.banner) && BANNERS[d.banner] ? d.banner : 0];
+  const head = el('div', 'phead'), im = el('img', 'pphoto'), t = el('div');
+  im.alt = 'Foto'; im.referrerPolicy = 'no-referrer';
+  if (/^(https:\/\/|data:image\/jpeg;base64,)/.test(d.photo || '')) im.src = d.photo;
+  const hh = el('div', 'hint', '@' + (d.handle || '')); hh.style.margin = '0';
+  t.append(el('h2', 'cond', d.name || ''), hh); head.append(im, t); box.append(ban, head);
+  const info = [d.showCity && d.city ? d.city : '', d.showAge && d.age ? d.age + ' anos' : ''].filter(Boolean).join(' · ');
+  if (info) box.appendChild(el('div', 'meta', info));
+  if (d.bio) box.appendChild(el('div', 'meta', d.bio));
+  const gs = Array.isArray(d.pubGroups) ? d.pubGroups.slice(0, 50) : [];
+  if (gs.length) { const w = el('div'); w.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin:8px 0';
+    gs.forEach(x => { const c = el('span', 'chip', String(x.emoji || '').slice(0, 8) + ' ' + String(x.name || '').slice(0, 30)); c.style.cssText = 'flex:none;padding:6px 10px'; w.appendChild(c); }); box.appendChild(w); }
+  (Array.isArray(d.pubLinks) ? d.pubLinks.slice(0, 10) : []).forEach(x => {
+    const n = NETS[x && x.k]; if (!n) return;
+    if (n.text) { box.appendChild(el('div', 'meta', n.n + ': ' + String(x.v || '').slice(0, 40))); return; }
+    const h = hrefOf(x.k, x.v); if (!h) return;
+    const a = el('a', 'btn alt sm cond', n.n); a.href = h; a.target = '_blank'; a.rel = 'noopener noreferrer nofollow';
+    a.style.cssText = 'display:block;width:100%;text-align:center;line-height:44px;padding:0;text-decoration:none'; box.appendChild(a);
+  });
+  if (uid && API.couple) API.couple(uid).then(t => { if (t && box._t === tok) { const c = el('div', 'meta', t); c.style.fontSize = '1rem'; head.insertAdjacentElement('afterend', c); } });
+  if (uid && API.crown) API.crown(uid).then(n => { if (n !== null && box._t === tok) { const c = el('div', 'meta', '♛ ' + n); c.style.fontSize = '1rem'; head.insertAdjacentElement('afterend', c); } });
+}
+function renderPreview() {
+  if (!me) return;
+  let age = parseInt(g('page').value, 10); if (!(age >= 13 && age <= 120)) age = null;
+  renderPublicProfile(g('ppreview'), MYUID, {...me, name:g('pname').value.trim() || me.name, bio:g('pbio').value.trim(), banner:selBanner,
+    bannerImg:newBanner !== null ? newBanner : me.bannerImg, photo:newPhoto || me.photo, showCity:g('pshowcity').checked, showAge:g('pshowage').checked,
+    city:g('pcity').value.trim(), age, pubLinks:LINKS.filter(L => L.vis === PUBV).map(L => ({k:L.k, v:String(L.v).trim().replace(/^@/, '')})), pubGroups:pubGroupsOf()});
+}
+function renderNets() {
+  const box = g('nlist'); box.textContent = '';
+  LINKS.forEach((L, i) => {
+    const row = el('div', 'card'); row.style.borderLeftColor = '#3a4070';
+    const sl = el('select'); sl.id = 'nk' + i; const l1 = el('label', 'sr', 'Rede ' + (i + 1)); l1.htmlFor = sl.id;
+    Object.keys(NETS).forEach(k => { const o = el('option', '', NETS[k].n); o.value = k; o.selected = k === L.k; sl.appendChild(o); });
+    sl.onchange = () => { L.k = sl.value; };
+    const inp = el('input'); inp.id = 'nv' + i; inp.maxLength = 200; inp.value = L.v; inp.autocomplete = 'off'; inp.placeholder = 'usuário ou link';
+    const l2 = el('label', 'sr', 'Usuário ou link da rede ' + (i + 1)); l2.htmlFor = inp.id; inp.oninput = () => { L.v = inp.value; };
+    const chk = el('label', 'chk'), cb = el('input'); cb.type = 'checkbox'; cb.checked = L.vis === PUBV;
+    cb.onchange = () => { L.vis = cb.checked ? PUBV : VIS_DEFAULT; }; chk.append(cb, 'Mostrar no perfil');
+    const rm = el('button', 'btn alt sm cond', 'Remover'); rm.type = 'button'; rm.onclick = () => { LINKS.splice(i, 1); renderNets(); renderPreview(); };
+    row.append(l1, sl, l2, inp, chk, rm); box.appendChild(row);
+  });
+  g('nadd').disabled = LINKS.length >= 10;
+}
+function renderGroups() {
+  const box = g('glist'); box.textContent = '';
+  if (!GROUPS.length) box.appendChild(el('div', 'empty', 'Você ainda não está em nenhum grupo.'));
+  GROUPS.forEach(G => {
+    const c = el('div', 'card'), chk = el('label', 'chk'), cb = el('input'), lv = el('button', 'btn alt sm cond', 'Sair do grupo'); let armed = false;
+    cb.type = 'checkbox'; cb.checked = G.vis === PUBV; cb.onchange = () => { G.vis = cb.checked ? PUBV : VIS_DEFAULT; renderPreview(); }; chk.append(cb, 'Mostrar no perfil');
+    lv.type = 'button';
+    lv.onclick = async () => {
+      if (!armed) { armed = true; lv.textContent = 'Toque de novo para confirmar'; setTimeout(() => { armed = false; lv.textContent = 'Sair do grupo'; }, 4000); return; }
+      lv.disabled = true;
+      try { await API.leave(G.gid); } catch (e) { g('gmsg').textContent = 'Erro ao sair (' + (e.code || e.message) + ').'; lv.disabled = false; }
+    };
+    c.append(el('h3', 'cond', G.emoji + ' ' + G.name), el('div', 'meta', 'Código: ' + G.gid), chk, lv); box.appendChild(c);
+  });
+}
+function collectLinks() {
+  const out = []; g('nerr').textContent = '';
+  for (let i = 0; i < LINKS.length; i++) { const L = LINKS[i], r = normNet(L.k, L.v);
+    if (r.err) { g('nerr').textContent = 'Rede ' + (i + 1) + ' (' + NETS[L.k].n + '): ' + r.err; return null; } out.push({k:L.k, v:r.v, vis:L.vis}); }
+  return out;
+}
+const pal = g('gpal');
+const paintPal = () => [...pal.children].forEach(b => b.classList.toggle('on', b.textContent === gEmoji));
+PAL.forEach(sym => { const b = el('button', '', sym); b.type = 'button'; b.setAttribute('aria-label', 'Emoji ' + sym); b.onclick = () => { gEmoji = sym; g('gother').value = ''; paintPal(); }; pal.appendChild(b); });
+paintPal();
+g('gother').oninput = e => { const v = e.target.value.trim();
+  if (Array.from(v).length === 1) { gEmoji = v; paintPal(); g('gmsg').textContent = ''; } else if (v) g('gmsg').textContent = 'No campo "outro" use exatamente 1 símbolo.'; };
+g('nadd').onclick = () => { if (LINKS.length >= 10) return; LINKS.push({k:'instagram', v:'', vis:VIS_DEFAULT}); renderNets(); };
+g('gnew').onclick = () => { g('gcreate').hidden = !g('gcreate').hidden; };
+g('gmk').onclick = async () => {
+  const name = g('gpname').value.trim(), o = g('gother').value.trim(), msg = g('gmsg'); msg.textContent = '';
+  if (name.length < 1 || name.length > 30) { msg.textContent = 'O nome do grupo precisa ter de 1 a 30 caracteres.'; return; }
+  if (o && Array.from(o).length !== 1) { msg.textContent = 'No campo "outro" use exatamente 1 símbolo.'; return; }
+  try { const gid = await API.create(name, o || gEmoji); g('gcode').textContent = gid; g('gcodebox').hidden = false; g('gpname').value = ''; }
+  catch (e) { msg.textContent = 'Erro ao criar (' + (e.code || e.message) + ').'; }
+};
+g('gcopy').onclick = async () => { try { await navigator.clipboard.writeText(g('gcode').textContent); g('gmsg').textContent = 'Código copiado.'; } catch { g('gmsg').textContent = 'Copie o código mostrado acima.'; } };
+g('gjoinb').onclick = async () => { g('gmsg').textContent = ''; try { await API.join(g('gjoin').value); g('gjoin').value = ''; g('gmsg').textContent = 'Você entrou no grupo.'; }
+  catch (e) { g('gmsg').textContent = e.message === 'bad' ? 'Código inválido.' : e.message === 'dup' ? 'Você já está nesse grupo.' : 'Erro ao entrar (' + (e.code || e.message) + ').'; } };
+g('pvclose').onclick = () => { g('pview').hidden = true; };
+['input', 'change', 'click'].forEach(ev => g('vprof').addEventListener(ev, () => { setTimeout(renderPreview, 0); if (ev === 'change') setTimeout(renderPreview, 600); }));
+
 if (!FIREBASE_CONFIG.apiKey) {
   g('gerr').textContent = 'Falta colar o firebaseConfig no index.html.';
   g('gbtn').disabled = true; show('login');
 } else {
   const app = initializeApp(FIREBASE_CONFIG), auth = getAuth(app), db = getFirestore(app);
+  window.RR = {auth, db, fb: {doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc, collection, query, where, limit, onSnapshot, getCountFromServer, writeBatch, serverTimestamp, runTransaction},
+    uid: () => auth.currentUser && auth.currentUser.uid, me: () => me};
+  API.crown = async uid => { try { return (await getCountFromServer(query(collection(db, 'publicDone'), where('uid', '==', uid)))).data().count; } catch { return null; } };
 
   async function loadProfile(u) {
     const s = await getDoc(doc(db, 'users', u.uid));
     if (!s.exists()) { g('gname').value = u.displayName || ''; show('onboard'); return; }
-    me = s.data();
+    me = s.data(); MYUID = u.uid;
     const p = await getDoc(doc(db, 'users', u.uid, 'private', 'details'));
     const pv = p.exists() ? p.data() : {};
     g('pnamet').textContent = me.name; g('phandle').textContent = '@' + me.handle;
     g('phin').value = me.handle; g('pname').value = me.name || ''; g('pbio').value = me.bio || '';
     g('pcity').value = pv.city || ''; g('page').value = pv.age || '';
     g('pshowcity').checked = !!me.showCity; g('pshowage').checked = !!me.showAge;
+    LINKS = (Array.isArray(pv.links) ? pv.links : []).slice(0, 10).filter(x => x && NETS[x.k]).map(x => ({k:x.k, v:String(x.v || '').slice(0, 200), vis:visOk(x.vis)}));
+    GROUPS = (Array.isArray(pv.groups) ? pv.groups : []).filter(x => x && /^[a-z0-9]{6}$/.test(x.gid)).map(x => ({gid:x.gid, name:String(x.name || '').slice(0, 30), emoji:String(x.emoji || '').slice(0, 8), vis:visOk(x.vis)}));
+    renderNets(); renderGroups();
     if (/^(https:\/\/|data:image\/jpeg;base64,)/.test(me.photo || '')) g('pphoto').src = me.photo;
-    selBanner = Number.isInteger(me.banner) && BANNERS[me.banner] ? me.banner : 0; paintBanner();
+    selBanner = Number.isInteger(me.banner) && BANNERS[me.banner] ? me.banner : 0; paintBanner(); await loadHeart(); renderPreview();
     show('off');
+    document.dispatchEvent(new Event('rr-ready'));
   }
 
   onAuthStateChanged(auth, async u => {
@@ -458,17 +715,286 @@ if (!FIREBASE_CONFIG.apiKey) {
   };
 
   g('psave').onclick = async () => {
-    const u = auth.currentUser;
+    const u = auth.currentUser; g('psaved').textContent = '';
+    const links = collectLinks(); if (!links) { g('psaved').textContent = 'Corrija as redes sociais.'; return; }
     const city = g('pcity').value.trim().slice(0, 60);
     let age = parseInt(g('page').value, 10); if (!(age >= 13 && age <= 120)) age = null;
     const sc = g('pshowcity').checked, sa = g('pshowage').checked;
     const pub = {name: g('pname').value.trim().slice(0, 40) || me.name, bio: g('pbio').value.trim().slice(0, 160),
-      banner: selBanner, ...(newBanner !== null ? {bannerImg: newBanner} : {}), ...(newPhoto ? {photo: newPhoto} : {}), showCity: sc, showAge: sa, city: sc ? city : '', age: sa ? age : null};
+      banner: selBanner, ...(newBanner !== null ? {bannerImg: newBanner} : {}), ...(newPhoto ? {photo: newPhoto} : {}), showCity: sc, showAge: sa, city: sc ? city : '', age: sa ? age : null,
+      pubLinks: links.filter(L => L.vis === PUBV).map(({k, v}) => ({k, v})), pubGroups: pubGroupsOf()};
     try {
       await setDoc(doc(db, 'users', u.uid), pub, {merge: true});
-      await setDoc(doc(db, 'users', u.uid, 'private', 'details'), {city, age});
-      Object.assign(me, pub); newPhoto = null; newBanner = null; g('pnamet').textContent = me.name; g('psaved').textContent = 'Perfil salvo.';
+      await setDoc(doc(db, 'users', u.uid, 'private', 'details'), {city, age, links, groups: GROUPS}, {merge: true});
+      Object.assign(me, pub); newPhoto = null; newBanner = null; LINKS = links; renderNets(); renderPreview();
+      g('pnamet').textContent = me.name; g('psaved').textContent = 'Perfil salvo.';
     } catch (e) { g('psaved').textContent = 'Erro ao salvar (' + (e.code || e.message) + ').'; }
+  };
+
+  const saveGroups = async () => { const u = auth.currentUser;
+    await setDoc(doc(db, 'users', u.uid, 'private', 'details'), {groups: GROUPS}, {merge: true});
+    await setDoc(doc(db, 'users', u.uid), {pubGroups: pubGroupsOf()}, {merge: true}); };
+  API.create = async (name, emoji) => {
+    const u = auth.currentUser;
+    for (let i = 0; i < 5; i++) {
+      const gid = Array.from({length: 6}, () => 'abcdefghijklmnopqrstuvwxyz0123456789'[Math.floor(Math.random() * 36)]).join('');
+      try {
+        await runTransaction(db, async tx => { const gr = doc(db, 'groups', gid);
+          if ((await tx.get(gr)).exists()) throw new Error('dup');
+          tx.set(gr, {name, emoji, createdBy: u.uid, createdAt: Date.now()});
+          tx.set(doc(db, 'groups', gid, 'members', u.uid), {uid: u.uid, joinedAt: Date.now()}); });
+        GROUPS.push({gid, name, emoji, vis: VIS_DEFAULT}); await saveGroups(); renderGroups(); renderPreview(); return gid;
+      } catch (e) { if (e.message !== 'dup') throw e; }
+    }
+    throw new Error('Tente de novo');
+  };
+  API.join = async raw => {
+    const u = auth.currentUser, gid = String(raw || '').trim().toLowerCase();
+    if (!/^[a-z0-9]{6}$/.test(gid)) throw new Error('bad');
+    if (GROUPS.some(x => x.gid === gid)) throw new Error('dup');
+    const s = await getDoc(doc(db, 'groups', gid)); if (!s.exists()) throw new Error('bad');
+    await setDoc(doc(db, 'groups', gid, 'members', u.uid), {uid: u.uid, joinedAt: Date.now()});
+    GROUPS.push({gid, name: String(s.data().name || '').slice(0, 30), emoji: String(s.data().emoji || '').slice(0, 8), vis: VIS_DEFAULT});
+    await saveGroups(); renderGroups(); renderPreview();
+  };
+  API.leave = async gid => { const u = auth.currentUser;
+    await deleteDoc(doc(db, 'groups', gid, 'members', u.uid)); GROUPS = GROUPS.filter(x => x.gid !== gid); await saveGroups(); renderGroups(); renderPreview(); };
+
+  /* ---------- fase 2: parceiro(a) e coração trocado ---------- */
+  /* TODO grupo de romance */
+  let REL = null, INV = null, heartMsg = '';
+  const cleanLabel = v => String(v || '').trim().slice(0, 24);
+  const coupleCache = new Map();
+  async function handleOf(uid) { try { const s = await getDoc(doc(db, 'users', uid)); return s.exists() ? String(s.data().handle || '') : ''; } catch { return ''; } }
+  async function syncCouple() {
+    const d = REL.d, A = d.members[0] === MYUID, ref = doc(db, 'publicCouples', MYUID);
+    if (d.status === 'active' && d.showA === true && d.showB === true)
+      await setDoc(ref, {pid: REL.pid, partnerUid: REL.other, label: cleanLabel(A ? d.labelA : d.labelB)});
+    else { const s = await getDoc(ref); if (s.exists()) await deleteDoc(ref); }
+  }
+  async function loadHeart() {
+    REL = null; INV = null; coupleCache.clear();
+    const me0 = MYUID = auth.currentUser.uid;
+    try {
+      const lk = await getDoc(doc(db, 'partnerLock', me0));
+      if (lk.exists()) {
+        let rs = null;
+        try { rs = await getDoc(doc(db, 'relations', lk.data().pid)); } catch (e) { if (e.code !== 'permission-denied') throw e; }
+        if (rs && rs.exists() && Array.isArray(rs.data().members) && rs.data().members.length === 2) REL = {pid: rs.id, d: rs.data()};
+        else { await deleteDoc(doc(db, 'partnerLock', me0)).catch(() => {}); await deleteDoc(doc(db, 'publicCouples', me0)).catch(() => {}); }
+      }
+      if (!REL) {
+        const q = await getDocs(query(collection(db, 'relations'), where('members', 'array-contains', me0)));
+        q.forEach(s => { const d = s.data(); if (!INV && d.status === 'pending' && d.requestedBy !== me0 && Array.isArray(d.members) && d.members.length === 2) INV = {pid: s.id, d}; });
+      }
+      const o = REL || INV;
+      if (o) { o.other = o.d.members.find(x => x !== me0); o.handle = await handleOf(o.other); }
+      if (REL) await syncCouple();
+      else await deleteDoc(doc(db, 'publicCouples', me0)).catch(() => {});
+    } catch (e) { heartMsg = 'Erro ao carregar (' + (e.code || e.message) + ').'; }
+    renderHeart();
+  }
+  async function giveHeart(raw, rawLabel) {
+    const me0 = auth.currentUser.uid, h = String(raw || '').trim().toLowerCase().replace(/^@/, ''), label = cleanLabel(rawLabel);
+    if (!/^[a-z0-9_]{3,20}$/.test(h)) throw new Error('@ não existe');
+    if (!label) throw new Error('Escreva o tipo de relação.');
+    await runTransaction(db, async tx => {
+      const hs = await tx.get(doc(db, 'handles', h)); if (!hs.exists()) throw new Error('@ não existe');
+      const other = hs.data().uid; if (other === me0) throw new Error('Esse é o seu @');
+      if ((await tx.get(doc(db, 'partnerLock', me0))).exists()) throw new Error('Você já tem um coração ativo ou pendente.');
+      const members = me0 < other ? [me0, other] : [other, me0], pid = members[0] + '_' + members[1], A = members[0] === me0;
+      tx.set(doc(db, 'partnerLock', me0), {pid});
+      tx.set(doc(db, 'relations', pid), {members, requestedBy: me0, status: 'pending', labelA: A ? label : '', labelB: A ? '' : label, showA: false, showB: false, createdAt: Date.now()});
+    });
+    await loadHeart();
+  }
+  async function acceptHeart(rawLabel) {
+    const label = cleanLabel(rawLabel); if (!label) throw new Error('Escreva o seu tipo de relação.');
+    const me0 = auth.currentUser.uid, pid = INV.pid, A = INV.d.members[0] === me0;
+    await runTransaction(db, async tx => {
+      if ((await tx.get(doc(db, 'partnerLock', me0))).exists()) throw new Error('Você já tem outro coração.');
+      tx.set(doc(db, 'partnerLock', me0), {pid});
+      tx.update(doc(db, 'relations', pid), A ? {status: 'active', labelA: label} : {status: 'active', labelB: label});
+    });
+    await loadHeart();
+  }
+  async function dropHeart(pid) {
+    await deleteDoc(doc(db, 'publicCouples', MYUID)).catch(() => {});
+    await deleteDoc(doc(db, 'relations', pid));
+    await deleteDoc(doc(db, 'partnerLock', MYUID)).catch(() => {});
+    await loadHeart();
+  }
+  async function setShow(on) {
+    await setDoc(doc(db, 'relations', REL.pid), REL.d.members[0] === MYUID ? {showA: on} : {showB: on}, {merge: true});
+    await loadHeart();
+  }
+  function renderHeart() {
+    const box = g('hbox'); box.textContent = '';
+    const card = el('div', 'card'); card.style.borderLeftColor = '#e56fa3';
+    const msg = el('p', 'hint', heartMsg); msg.setAttribute('role', 'status'); heartMsg = '';
+    const fail = e => { heartMsg = e.code ? (e.code === 'permission-denied' ? 'Não foi possível (permissão). Se já existe convite entre vocês, abra a aba de novo.' : 'Erro (' + e.code + ').') : e.message; renderHeart(); };
+    const field = (id, lab, ph) => { const l = el('label', '', lab); l.htmlFor = id; const i = el('input'); i.id = id; i.maxLength = 24; i.autocomplete = 'off'; i.placeholder = ph || ''; return [l, i]; };
+    const btn = (txt, alt, fn) => { const b = el('button', 'btn cond' + (alt ? ' alt' : ''), txt); b.type = 'button'; b.onclick = () => { b.disabled = true; fn(b).catch(fail); }; return b; };
+    const twoTap = (txt, fn) => { const b = el('button', 'btn alt cond', txt); b.type = 'button'; let armed = false;
+      b.onclick = () => { if (!armed) { armed = true; b.textContent = 'Toque de novo para confirmar'; setTimeout(() => { armed = false; b.textContent = txt; }, 4000); return; } b.disabled = true; fn().catch(fail); }; return b; };
+    if (REL && REL.d.status === 'pending') {
+      card.append(el('h3', 'cond', 'Aguardando @' + REL.handle), btn('Cancelar', true, () => dropHeart(REL.pid)));
+    } else if (REL) {
+      const A = REL.d.members[0] === MYUID, mine = cleanLabel(A ? REL.d.labelA : REL.d.labelB), theirs = cleanLabel(A ? REL.d.labelB : REL.d.labelA);
+      const lab = mine.toLowerCase() === theirs.toLowerCase() ? mine : 'você: ' + mine + ' · @' + REL.handle + ': ' + theirs;
+      const chk = el('label', 'chk'), cb = el('input'); cb.type = 'checkbox'; cb.checked = (A ? REL.d.showA : REL.d.showB) === true;
+      cb.onchange = () => { cb.disabled = true; setShow(cb.checked).catch(fail); }; chk.append(cb, 'Mostrar no meu perfil');
+      card.append(el('h3', 'cond', '💞 Você e @' + REL.handle + ' trocaram corações'), el('div', 'meta', lab), chk,
+        el('div', 'hint', 'Só aparece se a outra pessoa também marcar'), twoTap('Encerrar relação', () => dropHeart(REL.pid)));
+    } else if (INV) {
+      const [l, i] = field('hlab2', 'Seu tipo de relação (obrigatório)', 'ex: noiva');
+      const them = cleanLabel(INV.d.members[0] === INV.other ? INV.d.labelA : INV.d.labelB);
+      card.append(el('h3', 'cond', '@' + INV.handle + ' quer trocar corações com você'), el('div', 'meta', 'rótulo: ' + them), l, i,
+        btn('Aceitar', false, () => acceptHeart(i.value)), btn('Recusar', true, () => dropHeart(INV.pid)));
+    } else {
+      const [l1, i1] = field('hwho', '@ de quem', 'ex: ana_rj'); i1.maxLength = 21; i1.autocapitalize = 'none';
+      const [l2, i2] = field('hlab', 'Tipo de relação', 'ficante, namorado(a), noivo(a), marido, esposa, conversante...');
+      card.append(l1, i1, l2, i2, btn('Dar meu coração', false, () => giveHeart(i1.value, i2.value)));
+    }
+    card.appendChild(msg); box.appendChild(card);
+  }
+  API.couple = uid => {
+    const hit = coupleCache.get(uid); if (hit) return hit;
+    const p = (async () => {
+      try {
+        const a = await getDoc(doc(db, 'publicCouples', uid)); if (!a.exists()) return null;
+        const d = a.data(), b = await getDoc(doc(db, 'publicCouples', d.partnerUid)); if (!b.exists()) return null;
+        if (b.data().partnerUid !== uid || b.data().pid !== d.pid) return null;
+        const h = await handleOf(d.partnerUid); if (!h) return null;
+        return '💞 @' + h + ' · ' + cleanLabel(d.label);
+      } catch { return null; }
+    })();
+    coupleCache.set(uid, p); return p;
+  };
+  document.querySelector('.tab[data-v="prof"]').addEventListener('click', () => { if (auth.currentUser) loadHeart(); });
+
+  /* ---------- fase 4: trocas ----------
+     O saldo é conferido no cliente; quem concede tem a palavra final (pode recusar o pedido).
+     Títulos e detalhes de itens e resgates só aparecem nesta aba, nunca em perfil, toast ou link. */
+  const CUR = {h:'♥', s:'★'}, MORE = ['requested', 'granted'];
+  let wseg = 'mine', ALLOW = [], prefilled = false, MINE = [], SHOP = null, wmsg = '', wcur = 'h', DR = {t:'', d:'', p:'5', a:'', s:''};
+  const RED_ME = new Map(), RED_TO = new Map(); let swapStarted = '', swapUnsubs = [];
+  const wfail = e => { wmsg = e.code ? (e.code === 'permission-denied' ? 'Sem permissão para isso.' : 'Erro (' + e.code + ').') : e.message; renderSwap(); };
+  const refreshSwap = () => { if (!g('vswap').hidden) renderSwap(); };
+  async function uidOfHandle(raw) {
+    const h = String(raw || '').trim().toLowerCase().replace(/^@/, ''); if (!/^[a-z0-9_]{3,20}$/.test(h)) throw new Error('@ não existe.');
+    const x = await getDoc(doc(db, 'handles', h)); if (!x.exists()) throw new Error('@ não existe.'); return {uid: x.data().uid, handle: h};
+  }
+  function balance(x, cur) {
+    let n = 0;
+    allM().forEach(m => { if (m.to === MYUID && m.from === x && m.doneBy.includes(MYUID) && TYPES[m.type] && TYPES[m.type].key === cur) n += m.reward; });
+    RED_ME.forEach(r => { if (r.granter === x && r.currency === cur && MORE.includes(r.status)) n -= r.price; });
+    return n;
+  }
+  async function loadMine() {
+    try { const q = await getDocs(collection(db, 'shops', MYUID, 'items')); MINE = q.docs.map(d => ({id: d.id, ...d.data()})).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)); }
+    catch (e) { wfail(e); return; }
+    renderSwap();
+  }
+  async function openShop(raw) {
+    const t = await uidOfHandle(raw); if (t.uid === MYUID) throw new Error('Escolha outra pessoa.');
+    const q = await getDocs(query(collection(db, 'shops', t.uid, 'items'), where('allowed', 'array-contains', MYUID)));
+    SHOP = {uid: t.uid, handle: t.handle, items: q.docs.map(d => ({id: d.id, ...d.data()})).filter(x => x.active === true)}; renderSwap();
+  }
+  const wb = (txt, alt, fn) => { const b = el('button', 'btn cond sm' + (alt ? ' alt' : ''), txt); b.type = 'button'; b.onclick = () => { b.disabled = true; fn().catch(wfail); }; return b; };
+  const wtwo = (txt, fn) => { const b = el('button', 'btn alt cond sm', txt); b.type = 'button'; let armed = false;
+    b.onclick = () => { if (!armed) { armed = true; b.textContent = 'Toque de novo para confirmar'; setTimeout(() => { armed = false; b.textContent = txt; }, 4000); return; } b.disabled = true; fn().catch(wfail); }; return b; };
+  function wfield(box, id, lab, key, ph, type) {
+    const l = el('label', '', lab); l.htmlFor = id; const i = el('input'); i.id = id; i.value = DR[key]; i.placeholder = ph || ''; i.autocomplete = 'off';
+    if (type) { i.type = type; i.min = 1; i.max = 999; i.inputMode = 'numeric'; } else i.maxLength = key === 'd' ? 200 : key === 't' ? 80 : 21;
+    i.oninput = () => { DR[key] = i.value; }; box.append(l, i); return i;
+  }
+  function renderSwap() {
+    const box = g('wbody'); box.textContent = '';
+    document.querySelectorAll('#wsegs .type').forEach(b => b.classList.toggle('on', b.dataset.w === wseg));
+    const msg = el('p', 'hint', wmsg); msg.setAttribute('role', 'alert'); wmsg = '';
+    if (wseg === 'mine') renderMine(box); else renderShop(box);
+    box.appendChild(msg);
+  }
+  function renderMine(box) {
+    if (!prefilled && REL && REL.d.status === 'active' && REL.handle) { ALLOW.push({uid: REL.other, handle: REL.handle}); prefilled = true; }
+    const f = el('div', 'card'); f.appendChild(el('h3', 'cond', 'Novo item'));
+    wfield(f, 'wt', 'Título', 't', 'Tarde livre de 4 horas'); wfield(f, 'wd', 'Detalhes (opcional)', 'd', 'Futebol com os amigos'); wfield(f, 'wp', 'Preço', 'p', '', 'number');
+    const cl = el('label', '', 'Moeda'); const cr = el('div', 'chips');
+    Object.keys(CUR).forEach(k => { const b = el('button', 'chip' + (wcur === k ? ' on' : ''), CUR[k]); b.type = 'button'; b.setAttribute('aria-label', k === 'h' ? 'Corações' : 'Estrelas'); b.style.minHeight = '44px';
+      b.onclick = () => { wcur = k; renderSwap(); }; cr.appendChild(b); }); f.append(cl, cr);
+    f.appendChild(el('label', '', 'Quem pode ver'));
+    const cw = el('div'); cw.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin:6px 0';
+    ALLOW.forEach((x, i) => { const c = el('button', 'chip', '@' + x.handle + ' ✕'); c.type = 'button'; c.style.cssText = 'flex:none;min-height:44px;padding:0 12px'; c.setAttribute('aria-label', 'Remover @' + x.handle); c.onclick = () => { ALLOW.splice(i, 1); renderSwap(); }; cw.appendChild(c); });
+    f.appendChild(cw); wfield(f, 'wa', 'Adicionar @ que pode ver', 'a', 'ex: ana_rj');
+    f.appendChild(wb('Adicionar @', true, async () => { const t = await uidOfHandle(DR.a);
+      if (t.uid === MYUID) throw new Error('Escolha outra pessoa.'); if (ALLOW.some(x => x.uid === t.uid)) throw new Error('Esse @ já está na lista.'); if (ALLOW.length >= 20) throw new Error('Máximo de 20 pessoas.');
+      ALLOW.push(t); DR.a = ''; renderSwap(); }));
+    f.appendChild(wb('Adicionar item', false, async () => {
+      const title = DR.t.trim(), price = parseInt(DR.p, 10);
+      if (!title) throw new Error('Dê um nome ao item.'); if (!(price >= 1 && price <= 999)) throw new Error('Preço de 1 a 999.'); if (!ALLOW.length) throw new Error('Adicione pelo menos um @ que pode ver.');
+      await addDoc(collection(db, 'shops', MYUID, 'items'), {title: title.slice(0, 80), details: DR.d.trim().slice(0, 200), price, currency: wcur, allowed: ALLOW.map(x => x.uid), active: true, createdAt: Date.now()});
+      DR.t = ''; DR.d = ''; DR.p = '5'; await loadMine(); }));
+    box.appendChild(f); box.appendChild(el('h2', 'cond sec', 'Meus itens'));
+    if (!MINE.length) box.appendChild(el('div', 'empty', 'Nenhum item ainda.'));
+    MINE.forEach(it => { const c = el('div', 'card' + (it.active ? '' : ' done'));
+      c.append(el('h3', 'cond', it.title), el('div', 'meta', it.details || ''), el('div', 'meta', it.price + ' ' + CUR[it.currency] + ' · ' + (it.allowed || []).length + ' pessoa(s) veem · ' + (it.active ? 'ligado' : 'desligado')),
+        wb(it.active ? 'Desligar' : 'Ligar', true, async () => { await updateDoc(doc(db, 'shops', MYUID, 'items', it.id), {active: !it.active}); await loadMine(); }),
+        wtwo('Apagar', async () => { await deleteDoc(doc(db, 'shops', MYUID, 'items', it.id)); await loadMine(); })); box.appendChild(c); });
+    box.appendChild(el('h2', 'cond sec', 'Pedidos recebidos'));
+    const rq = [...RED_TO.values()].filter(r => r.status === 'requested').sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    if (!rq.length) box.appendChild(el('div', 'empty', 'Nenhum pedido agora.'));
+    rq.forEach(r => { const c = el('div', 'card'); c.append(el('h3', 'cond', r.title), el('div', 'meta', '@' + r.redeemerHandle + ' · ' + r.price + ' ' + (CUR[r.currency] || '')),
+      wb('Aprovar', false, async () => { await updateDoc(doc(db, 'redemptions', r.id), {status: 'granted', decidedAt: Date.now()}); }),
+      wb('Recusar', true, async () => { await updateDoc(doc(db, 'redemptions', r.id), {status: 'declined', decidedAt: Date.now()}); })); box.appendChild(c); });
+  }
+  function renderShop(box) {
+    const f = el('div', 'card'); wfield(f, 'wsh', '@ de quem', 's', 'ex: ana_rj');
+    f.appendChild(wb('Abrir loja', false, () => openShop(DR.s)));
+    if (REL && REL.d.status === 'active' && REL.handle) f.appendChild(wb('Abrir loja do meu coração', true, () => openShop(REL.handle)));
+    box.appendChild(f);
+    if (SHOP) {
+      const c = el('div', 'card'); c.appendChild(el('h3', 'cond', 'Loja de @' + SHOP.handle));
+      const cur = [...new Set(SHOP.items.map(x => x.currency))]; (cur.length ? cur : ['h', 's']).forEach(k => c.appendChild(el('div', 'meta', 'Seu saldo com @' + SHOP.handle + ': ' + balance(SHOP.uid, k) + ' ' + CUR[k])));
+      if (!SHOP.items.length) c.appendChild(el('div', 'empty', 'Nenhum item liberado para você.'));
+      SHOP.items.forEach(it => { const row = el('div', 'card'); row.append(el('h3', 'cond', it.title), el('div', 'meta', it.details || ''), el('div', 'meta', it.price + ' ' + CUR[it.currency]));
+        const b = wb('Resgatar', false, async () => {
+          if (balance(SHOP.uid, it.currency) < it.price) throw new Error('Saldo insuficiente.');
+          await addDoc(collection(db, 'redemptions'), {granter: SHOP.uid, redeemer: MYUID, granterHandle: SHOP.handle, redeemerHandle: me.handle, itemId: it.id, title: it.title, price: it.price, currency: it.currency, status: 'requested', createdAt: Date.now()}); });
+        if (balance(SHOP.uid, it.currency) < it.price) b.disabled = true; row.appendChild(b); c.appendChild(row); }); box.appendChild(c);
+    }
+    box.appendChild(el('h2', 'cond sec', 'Meus resgates'));
+    const L = [...RED_ME.values()].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)), ST = {requested:'Pedido', granted:'Aprovado', declined:'Recusado', canceled:'Cancelado'};
+    if (!L.length) box.appendChild(el('div', 'empty', 'Nenhum resgate ainda.'));
+    L.forEach(r => { const c = el('div', 'card' + (r.status === 'granted' ? ' done' : '')); c.append(el('h3', 'cond', r.title), el('div', 'meta', '@' + r.granterHandle + ' · ' + r.price + ' ' + (CUR[r.currency] || '') + ' · ' + (ST[r.status] || r.status)));
+      if (r.status === 'requested') c.appendChild(wb('Cancelar', true, async () => { await updateDoc(doc(db, 'redemptions', r.id), {status: 'canceled'}); })); box.appendChild(c); });
+  }
+  function startSwap() {
+    const u0 = auth.currentUser && auth.currentUser.uid; if (!u0 || swapStarted === u0) return; swapStarted = u0;
+    swapUnsubs.forEach(f => f()); RED_ME.clear(); RED_TO.clear(); SHOP = null; ALLOW = []; prefilled = false; MINE = []; let i1 = true, i2 = true;
+    swapUnsubs = [
+      onSnapshot(query(collection(db, 'redemptions'), where('granter', '==', u0)), snap => {
+        snap.docChanges().forEach(ch => { const d = {id: ch.doc.id, ...ch.doc.data()};
+          if (ch.type === 'removed') RED_TO.delete(d.id); else { RED_TO.set(d.id, d); if (!i1 && ch.type === 'added' && d.status === 'requested') toast('Novo pedido de troca', 'Veja na aba Trocas', '#f5c542'); } });
+        i1 = false; refreshSwap(); }, () => {}),
+      onSnapshot(query(collection(db, 'redemptions'), where('redeemer', '==', u0)), snap => {
+        snap.docChanges().forEach(ch => { const d = {id: ch.doc.id, ...ch.doc.data()}, prev = RED_ME.get(d.id);
+          if (ch.type === 'removed') RED_ME.delete(d.id); else { RED_ME.set(d.id, d);
+            if (!i2 && ch.type === 'modified' && prev && prev.status === 'requested') { if (d.status === 'granted') toast('Seu pedido foi aprovado', 'Veja na aba Trocas', '#5fd08b'); else if (d.status === 'declined') toast('Seu pedido foi recusado', 'Veja na aba Trocas', '#ff5a6a'); } } });
+        i2 = false; refreshSwap(); }, () => {})];
+  }
+  document.addEventListener('rr-ready', startSwap);
+  g('wsegs').addEventListener('click', e => { const b = e.target.closest('.type'); if (!b) return; wseg = b.dataset.w; renderSwap(); });
+  document.querySelector('.tab[data-v="swap"]').addEventListener('click', () => { if (auth.currentUser) { loadMine(); renderSwap(); } });
+
+  g('vgo').onclick = async () => {
+    const h = g('vsrch').value.trim().toLowerCase().replace(/^@/, ''), msg = g('vmsg'); msg.textContent = '';
+    if (!/^[a-z0-9_]{3,20}$/.test(h)) { msg.textContent = 'Não achei esse @.'; return; }
+    try {
+      const hs = await getDoc(doc(db, 'handles', h)); if (!hs.exists()) { msg.textContent = 'Não achei esse @.'; return; }
+      const us = await getDoc(doc(db, 'users', hs.data().uid)); if (!us.exists()) { msg.textContent = 'Não achei esse @.'; return; }
+      renderPublicProfile(g('pvbody'), hs.data().uid, us.data()); g('pview').hidden = false;
+    } catch (e) { msg.textContent = 'Erro ao buscar (' + (e.code || e.message) + ').'; }
   };
 
   g('pfile').onchange = async e => { const f = e.target.files[0]; if (!f) return;
