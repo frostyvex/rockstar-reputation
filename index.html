@@ -82,6 +82,11 @@ select{width:100%;padding:11px;min-height:44px;background:#12152b;border:1px sol
 .bpick button{width:44px;height:30px;border:2px solid transparent;cursor:pointer}
 .bpick button.on{border-color:#fff}
 .pill{padding:6px 8px}.pill .cond{font-size:1.25rem}.pill b{font-size:1.1rem}
+.vis{display:flex;gap:6px;margin:6px 0 4px}
+.vis button{flex:1;min-height:44px;padding:6px 4px;background:#12152b;border:1px solid #3a4070;color:var(--text);cursor:pointer;font:inherit;font-size:.9rem}
+.vis button[aria-pressed=true]{border-color:var(--pink);box-shadow:inset 0 0 0 2px var(--pink)}
+.vcap{color:var(--muted);font-size:.9rem;margin:12px 0 0}
+.lvl{height:10px;background:#12152b;border:1px solid #3a4070;margin:6px 0}.lvl div{height:100%;background:var(--pink)}
 @media (prefers-reduced-motion:reduce){#sheet,#toast{transition:none}}
 </style>
 </head>
@@ -168,20 +173,28 @@ select{width:100%;padding:11px;min-height:44px;background:#12152b;border:1px sol
     <div class="bpick" id="bpick"></div>
     <label for="bfile">Ou envie seu banner</label><input id="bfile" type="file" accept="image/*">
     <label for="pfile">Foto de perfil (enviar)</label><input id="pfile" type="file" accept="image/*">
+    <div class="vcap" id="vcap-photo">Quem vê a foto</div><div id="vphoto"></div>
     <div class="row">
       <div><label for="pcity">Cidade ou bairro</label><input id="pcity" maxlength="60" autocomplete="off"></div>
       <div><label for="page">Idade</label><input id="page" type="number" min="13" max="120" inputmode="numeric"></div>
     </div>
-    <label class="chk"><input type="checkbox" id="pshowcity"> Mostrar cidade no perfil público</label>
-    <label class="chk"><input type="checkbox" id="pshowage"> Mostrar idade no perfil público</label>
+    <div class="vcap" id="vcap-city">Quem vê a cidade</div><div id="vcity"></div>
+    <div class="vcap" id="vcap-age">Quem vê a idade</div><div id="vage"></div>
     <h2 class="cond sec">Meu coração</h2>
     <div id="hbox"></div>
+    <h2 class="cond sec">Amigos</h2>
+    <p class="hint">Amizade vale para os dois lados: a outra pessoa precisa aceitar.</p>
+    <label for="fadd">Adicionar por @</label>
+    <div class="row"><input id="fadd" maxlength="21" autocapitalize="none" autocomplete="off" placeholder="ex: ana_rj"><button class="btn alt cond" id="fgo" type="button" style="margin-top:0;flex:0 0 auto;width:auto;padding:0 16px;min-height:44px">Adicionar</button></div>
+    <p class="hint" id="fmsg" role="status" style="margin:6px 0 0"></p>
+    <div id="fbox"></div>
     <h2 class="cond sec">Redes sociais</h2>
-    <p class="hint">Até 10. Cada rede só aparece no perfil público se você marcar.</p>
+    <p class="hint">Até 10. Escolha quem vê cada rede (padrão: só você).</p>
     <div id="nlist"></div>
     <p class="hint" id="nerr" role="alert"></p>
     <button class="btn alt cond" id="nadd" type="button">Adicionar rede</button>
     <h2 class="cond sec">Grupos</h2>
+    <p class="hint">Escolha quem vê cada grupo (padrão: só você).</p>
     <div id="glist"></div>
     <button class="btn alt cond" id="gnew" type="button">Criar grupo</button>
     <div id="gcreate" class="card" hidden>
@@ -195,6 +208,7 @@ select{width:100%;padding:11px;min-height:44px;background:#12152b;border:1px sol
     <div class="row"><input id="gjoin" maxlength="6" autocapitalize="none" autocomplete="off" placeholder="6 caracteres"><button class="btn alt cond" id="gjoinb" type="button" style="margin-top:0;flex:0 0 auto;width:auto;padding:0 16px;min-height:44px">Entrar</button></div>
     <p class="hint" id="gmsg" role="status"></p>
     <h2 class="cond sec">Como as pessoas veem seu perfil</h2>
+    <p class="hint">Visão de quem não é seu amigo. Amigos veem também o que está como "Só amigos".</p>
     <div class="card" id="ppreview" style="border-left-color:#3a4070"></div>
     <button class="btn cond" id="psave" type="button">Salvar perfil</button>
     <p class="hint" id="psaved" role="status" style="margin-top:8px"></p>
@@ -497,7 +511,7 @@ renderAll();
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {getAuth, onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import {getFirestore, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc, query, collection, where, limit, onSnapshot, getCountFromServer, writeBatch, serverTimestamp, runTransaction} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import {getFirestore, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc, query, collection, where, limit, onSnapshot, getCountFromServer, writeBatch, serverTimestamp, runTransaction, deleteField} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 /* COLE AQUI o firebaseConfig do seu projeto (Configurações do projeto > Seus apps) */
 const FIREBASE_CONFIG = {
@@ -540,7 +554,7 @@ function paintBanner() {
 }
 
 /* ---------- fase 1: redes, grupos, privacidade ---------- */
-const VIS_DEFAULT = 'me', VIS_OPTS = [{v:'me', l:'Só eu'}, {v:'public', l:'Mostrar no perfil'}];
+const VIS_DEFAULT = 'me', VIS_OPTS = [{v:'public', l:'Público'}, {v:'friends', l:'Só amigos'}, {v:'me', l:'Só eu'}];
 const PUBV = 'public', visOk = v => VIS_OPTS.some(o => o.v === v) ? v : VIS_DEFAULT;
 const NETS = {
   instagram:{n:'Instagram', u:x => 'https://instagram.com/' + x}, x:{n:'X', u:x => 'https://x.com/' + x},
@@ -562,18 +576,49 @@ function normNet(k, raw) {
 }
 const hrefOf = (k, v) => { const n = NETS[k]; if (!n || n.text) return ''; const r = normNet(k, v); return r.err ? '' : (n.full ? r.v : n.u(r.v)); };
 const pubGroupsOf = () => GROUPS.filter(x => x.vis === PUBV).map(({gid, name, emoji}) => ({gid, name, emoji}));
+const inFr = v => v === 'public' || v === 'friends';
+const friendGroupsOf = () => GROUPS.filter(x => inFr(x.vis)).map(({gid, name, emoji}) => ({gid, name, emoji}));
+const LEVELS = [{min:0, n:'Coroinha'}, {min:5, n:'Ajudante'}, {min:15, n:'Confiável'}, {min:40, n:'Veterano'}, {min:100, n:'Lenda'}];
+const levelOf = n => { let i = 0; LEVELS.forEach((L, k) => { if (n >= L.min) i = k; }); return i; };
+const VIS = {photo:'me', city:'me', age:'me', couple:'me'};
+let PHOTO_FULL = '';
+function visCtl(label, get, set) {
+  const w = el('div', 'vis'); w.setAttribute('role', 'group'); w.setAttribute('aria-label', label);
+  const paint = () => [...w.children].forEach((b, i) => b.setAttribute('aria-pressed', String(VIS_OPTS[i].v === get())));
+  VIS_OPTS.forEach(o => { const b = el('button', '', o.l); b.type = 'button'; b.onclick = () => { set(o.v); paint(); }; w.appendChild(b); });
+  paint(); return w;
+}
+function mountVis() {
+  [['vphoto', 'photo', 'Quem vê a foto'], ['vcity', 'city', 'Quem vê a cidade'], ['vage', 'age', 'Quem vê a idade']].forEach(([id, k, lab]) => {
+    const h = g(id); h.textContent = ''; h.appendChild(visCtl(lab, () => VIS[k], v => { VIS[k] = v; renderPreview(); })); });
+}
+function initialCircle(name) {
+  const c = el('div', 'pphoto cond', (Array.from(String(name || '').trim())[0] || '?').toUpperCase());
+  c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'Sem foto'); c.style.cssText = 'display:grid;place-items:center;font-size:1.8rem;color:var(--muted)'; return c;
+}
+function levelView(n) {
+  const i = levelOf(n), cur = LEVELS[i], nx = LEVELS[i + 1], w = el('div');
+  const t = el('div', 'meta', cur.n + ' · ♛ ' + n); t.style.fontSize = '1rem'; w.appendChild(t);
+  const pct = nx ? Math.max(0, Math.min(100, Math.round((n - cur.min) / (nx.min - cur.min) * 100))) : 100;
+  const bar = el('div', 'lvl'), fill = el('div'); fill.style.width = pct + '%';
+  bar.setAttribute('role', 'progressbar'); bar.setAttribute('aria-valuemin', '0'); bar.setAttribute('aria-valuemax', '100'); bar.setAttribute('aria-valuenow', String(pct));
+  bar.setAttribute('aria-label', nx ? 'Progresso para ' + nx.n : 'Nível máximo'); bar.appendChild(fill); w.appendChild(bar);
+  w.appendChild(el('div', 'hint', nx ? 'Faltam ' + (nx.min - n) + ' ♛ para ' + nx.n : 'Nível máximo')); return w;
+}
 
-function renderPublicProfile(box, uid, d) {
+function renderPublicProfile(box, uid, d, o) {
+  o = o || {};
   box.textContent = ''; box.dataset.uid = uid || ''; const tok = box._t = (box._t || 0) + 1;
   const ban = el('div', 'pbanner'), bi = d.bannerImg || '';
   ban.style.margin = '0';
   ban.style.background = /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(bi) ? 'center/cover url(' + bi + ')' : BANNERS[Number.isInteger(d.banner) && BANNERS[d.banner] ? d.banner : 0];
-  const head = el('div', 'phead'), im = el('img', 'pphoto'), t = el('div');
-  im.alt = 'Foto'; im.referrerPolicy = 'no-referrer';
-  if (/^(https:\/\/|data:image\/jpeg;base64,)/.test(d.photo || '')) im.src = d.photo;
+  const head = el('div', 'phead'), t = el('div'); let im;
+  if (/^(https:\/\/|data:image\/jpeg;base64,)/.test(d.photo || '')) { im = el('img', 'pphoto'); im.alt = 'Foto'; im.referrerPolicy = 'no-referrer'; im.src = d.photo; }
+  else im = initialCircle(d.name);
   const hh = el('div', 'hint', '@' + (d.handle || '')); hh.style.margin = '0';
-  t.append(el('h2', 'cond', d.name || ''), hh); head.append(im, t); box.append(ban, head);
-  const info = [d.showCity && d.city ? d.city : '', d.showAge && d.age ? d.age + ' anos' : ''].filter(Boolean).join(' · ');
+  t.append(el('h2', 'cond', d.name || ''), hh); head.append(im, t);
+  const lv = el('div'), cp = el('div'); box.append(ban, head, lv, cp);
+  const info = [d.city || '', d.age ? d.age + ' anos' : ''].filter(Boolean).join(' · ');
   if (info) box.appendChild(el('div', 'meta', info));
   if (d.bio) box.appendChild(el('div', 'meta', d.bio));
   const gs = Array.isArray(d.pubGroups) ? d.pubGroups.slice(0, 50) : [];
@@ -586,15 +631,18 @@ function renderPublicProfile(box, uid, d) {
     const a = el('a', 'btn alt sm cond', n.n); a.href = h; a.target = '_blank'; a.rel = 'noopener noreferrer nofollow';
     a.style.cssText = 'display:block;width:100%;text-align:center;line-height:44px;padding:0;text-decoration:none'; box.appendChild(a);
   });
-  if (uid && API.couple) API.couple(uid).then(t => { if (t && box._t === tok) { const c = el('div', 'meta', t); c.style.fontSize = '1rem'; head.insertAdjacentElement('afterend', c); } });
-  if (uid && API.crown) API.crown(uid).then(n => { if (n !== null && box._t === tok) { const c = el('div', 'meta', '♛ ' + n); c.style.fontSize = '1rem'; head.insertAdjacentElement('afterend', c); } });
+  const cpP = o.couple ? Promise.resolve(o.couple) : (uid && API.couple ? API.couple(uid, d.partner) : null);
+  if (cpP) cpP.then(x => { if (x && box._t === tok) { const c = el('div', 'meta', x); c.style.fontSize = '1rem'; cp.appendChild(c); } });
+  if (uid && API.crown) API.crown(uid).then(n => { if (n !== null && box._t === tok) lv.appendChild(levelView(n)); });
 }
 function renderPreview() {
   if (!me) return;
   let age = parseInt(g('page').value, 10); if (!(age >= 13 && age <= 120)) age = null;
+  const city = g('pcity').value.trim();
   renderPublicProfile(g('ppreview'), MYUID, {...me, name:g('pname').value.trim() || me.name, bio:g('pbio').value.trim(), banner:selBanner,
-    bannerImg:newBanner !== null ? newBanner : me.bannerImg, photo:newPhoto || me.photo, showCity:g('pshowcity').checked, showAge:g('pshowage').checked,
-    city:g('pcity').value.trim(), age, pubLinks:LINKS.filter(L => L.vis === PUBV).map(L => ({k:L.k, v:String(L.v).trim().replace(/^@/, '')})), pubGroups:pubGroupsOf()});
+    bannerImg:newBanner !== null ? newBanner : me.bannerImg, photo:VIS.photo === PUBV ? (newPhoto || PHOTO_FULL) : '',
+    city:VIS.city === PUBV ? city : '', age:VIS.age === PUBV ? age : null, partner:undefined,
+    pubLinks:LINKS.filter(L => L.vis === PUBV).map(L => ({k:L.k, v:String(L.v).trim().replace(/^@/, '')})), pubGroups:pubGroupsOf()});
 }
 function renderNets() {
   const box = g('nlist'); box.textContent = '';
@@ -605,8 +653,7 @@ function renderNets() {
     sl.onchange = () => { L.k = sl.value; };
     const inp = el('input'); inp.id = 'nv' + i; inp.maxLength = 200; inp.value = L.v; inp.autocomplete = 'off'; inp.placeholder = 'usuário ou link';
     const l2 = el('label', 'sr', 'Usuário ou link da rede ' + (i + 1)); l2.htmlFor = inp.id; inp.oninput = () => { L.v = inp.value; };
-    const chk = el('label', 'chk'), cb = el('input'); cb.type = 'checkbox'; cb.checked = L.vis === PUBV;
-    cb.onchange = () => { L.vis = cb.checked ? PUBV : VIS_DEFAULT; }; chk.append(cb, 'Mostrar no perfil');
+    const chk = el('div'); chk.append(el('div', 'vcap', 'Quem vê esta rede'), visCtl('Quem vê a rede ' + (i + 1), () => L.vis, v => { L.vis = v; renderPreview(); }));
     const rm = el('button', 'btn alt sm cond', 'Remover'); rm.type = 'button'; rm.onclick = () => { LINKS.splice(i, 1); renderNets(); renderPreview(); };
     row.append(l1, sl, l2, inp, chk, rm); box.appendChild(row);
   });
@@ -616,8 +663,8 @@ function renderGroups() {
   const box = g('glist'); box.textContent = '';
   if (!GROUPS.length) box.appendChild(el('div', 'empty', 'Você ainda não está em nenhum grupo.'));
   GROUPS.forEach(G => {
-    const c = el('div', 'card'), chk = el('label', 'chk'), cb = el('input'), lv = el('button', 'btn alt sm cond', 'Sair do grupo'); let armed = false;
-    cb.type = 'checkbox'; cb.checked = G.vis === PUBV; cb.onchange = () => { G.vis = cb.checked ? PUBV : VIS_DEFAULT; renderPreview(); }; chk.append(cb, 'Mostrar no perfil');
+    const c = el('div', 'card'), chk = el('div'), lv = el('button', 'btn alt sm cond', 'Sair do grupo'); let armed = false;
+    chk.append(el('div', 'vcap', 'Quem vê este grupo'), visCtl('Quem vê o grupo ' + G.name, () => G.vis, v => { G.vis = v; renderPreview(); }));
     lv.type = 'button';
     lv.onclick = async () => {
       if (!armed) { armed = true; lv.textContent = 'Toque de novo para confirmar'; setTimeout(() => { armed = false; lv.textContent = 'Sair do grupo'; }, 4000); return; }
@@ -635,6 +682,7 @@ function collectLinks() {
 }
 const pal = g('gpal');
 const paintPal = () => [...pal.children].forEach(b => b.classList.toggle('on', b.textContent === gEmoji));
+mountVis();
 PAL.forEach(sym => { const b = el('button', '', sym); b.type = 'button'; b.setAttribute('aria-label', 'Emoji ' + sym); b.onclick = () => { gEmoji = sym; g('gother').value = ''; paintPal(); }; pal.appendChild(b); });
 paintPal();
 g('gother').oninput = e => { const v = e.target.value.trim();
@@ -672,12 +720,18 @@ if (!FIREBASE_CONFIG.apiKey) {
     g('pnamet').textContent = me.name; g('phandle').textContent = '@' + me.handle;
     g('phin').value = me.handle; g('pname').value = me.name || ''; g('pbio').value = me.bio || '';
     g('pcity').value = pv.city || ''; g('page').value = pv.age || '';
-    g('pshowcity').checked = !!me.showCity; g('pshowage').checked = !!me.showAge;
+    PHOTO_FULL = pv.photoFull || me.photo || '';
+    VIS.photo = visOk(pv.photoVis || (me.photo ? 'public' : 'me')); VIS.city = visOk(pv.cityVis || (me.showCity ? 'public' : 'me')); VIS.age = visOk(pv.ageVis || (me.showAge ? 'public' : 'me'));
     LINKS = (Array.isArray(pv.links) ? pv.links : []).slice(0, 10).filter(x => x && NETS[x.k]).map(x => ({k:x.k, v:String(x.v || '').slice(0, 200), vis:visOk(x.vis)}));
     GROUPS = (Array.isArray(pv.groups) ? pv.groups : []).filter(x => x && /^[a-z0-9]{6}$/.test(x.gid)).map(x => ({gid:x.gid, name:String(x.name || '').slice(0, 30), emoji:String(x.emoji || '').slice(0, 8), vis:visOk(x.vis)}));
     renderNets(); renderGroups();
-    if (/^(https:\/\/|data:image\/jpeg;base64,)/.test(me.photo || '')) g('pphoto').src = me.photo;
-    selBanner = Number.isInteger(me.banner) && BANNERS[me.banner] ? me.banner : 0; paintBanner(); await loadHeart(); renderPreview();
+    if (/^(https:\/\/|data:image\/jpeg;base64,)/.test(PHOTO_FULL)) g('pphoto').src = PHOTO_FULL; else g('pphoto').removeAttribute('src');
+    selBanner = Number.isInteger(me.banner) && BANNERS[me.banner] ? me.banner : 0; paintBanner(); await loadHeart();
+    if (REL && REL.d.status === 'active') VIS.couple = visOk(pv.couplesVis || ((REL.d.members[0] === MYUID ? REL.d.showA : REL.d.showB) === true ? 'public' : 'me')); else VIS.couple = 'me';
+    mountVis(); renderHeart(); await loadFriends();
+    try { const sh = await getDoc(doc(db, 'users', u.uid, 'shared', 'friends'));
+      if (!sh.exists() || !pv.photoVis || !pv.cityVis || !pv.ageVis || !pv.couplesVis) await migrateLayers(); } catch {}
+    renderPreview();
     show('off');
     document.dispatchEvent(new Event('rr-ready'));
   }
@@ -705,8 +759,9 @@ if (!FIREBASE_CONFIG.apiKey) {
         const hr = doc(db, 'handles', h);
         if ((await tx.get(hr)).exists()) throw new Error('taken');
         tx.set(hr, {uid: u.uid});
-        tx.set(doc(db, 'users', u.uid), {handle: h, name, photo: u.photoURL || '', banner: 0, bio: '',
+        tx.set(doc(db, 'users', u.uid), {handle: h, name, photo: '', banner: 0, bio: '',
           city: '', age: null, showCity: false, showAge: false, createdAt: Date.now()});
+        tx.set(doc(db, 'users', u.uid, 'private', 'details'), {photoFull: u.photoURL || '', photoVis: 'me', cityVis: 'me', ageVis: 'me', couplesVis: 'me', city: '', age: null, links: [], groups: []});
       });
       await loadProfile(u);
     } catch (e) {
@@ -714,26 +769,53 @@ if (!FIREBASE_CONFIG.apiKey) {
     }
   };
 
+  const cityAge = () => { const city = g('pcity').value.trim().slice(0, 60); let age = parseInt(g('page').value, 10); if (!(age >= 13 && age <= 120)) age = null; return [city, age]; };
+  const cleanLinks = () => LINKS.map(L => ({k:L.k, r:normNet(L.k, L.v), vis:L.vis})).filter(x => !x.r.err).map(x => ({k:x.k, v:x.r.v, vis:x.vis}));
+  /* três camadas, todas escritas só pelo dono: pública (users/{uid}), amigos (shared/friends) e privada (private/details) */
+  function layersOf(city, age, links) {
+    const full = newPhoto || PHOTO_FULL || '', isP = v => v === PUBV;
+    const partner = REL && REL.d.status === 'active' && VIS.couple !== 'me' ? {pid: REL.pid, partnerUid: REL.other, label: cleanLabel(REL.d.members[0] === MYUID ? REL.d.labelA : REL.d.labelB)} : null;
+    return {
+      pub: {photo: isP(VIS.photo) ? full : '', showCity: isP(VIS.city), showAge: isP(VIS.age), city: isP(VIS.city) ? city : '', age: isP(VIS.age) ? age : null,
+        pubLinks: links.filter(L => isP(L.vis)).map(({k, v}) => ({k, v})), pubGroups: pubGroupsOf()},
+      fr: {photo: inFr(VIS.photo) ? full : '', city: inFr(VIS.city) ? city : '', age: inFr(VIS.age) ? age : null, groups: friendGroupsOf(),
+        links: links.filter(L => inFr(L.vis)).map(({k, v}) => ({k, v})), ...(partner ? {partner} : {})},
+      priv: {city, age, links, groups: GROUPS, photoFull: full, photoVis: VIS.photo, cityVis: VIS.city, ageVis: VIS.age, couplesVis: VIS.couple}
+    };
+  }
+  async function migrateLayers() {
+    const u = auth.currentUser, [city, age] = cityAge(), L = layersOf(city, age, cleanLinks()), b = writeBatch(db);
+    b.set(doc(db, 'users', u.uid, 'shared', 'friends'), L.fr); b.set(doc(db, 'users', u.uid, 'private', 'details'), L.priv, {merge: true}); await b.commit();
+  }
+  async function applyCouplePublic() {
+    if (!(REL && REL.d.status === 'active')) return;
+    const on = (REL.d.members[0] === MYUID ? REL.d.showA : REL.d.showB) === true, want = VIS.couple === PUBV;
+    if (on !== want) await setShow(want);
+  }
   g('psave').onclick = async () => {
     const u = auth.currentUser; g('psaved').textContent = '';
     const links = collectLinks(); if (!links) { g('psaved').textContent = 'Corrija as redes sociais.'; return; }
-    const city = g('pcity').value.trim().slice(0, 60);
-    let age = parseInt(g('page').value, 10); if (!(age >= 13 && age <= 120)) age = null;
-    const sc = g('pshowcity').checked, sa = g('pshowage').checked;
-    const pub = {name: g('pname').value.trim().slice(0, 40) || me.name, bio: g('pbio').value.trim().slice(0, 160),
-      banner: selBanner, ...(newBanner !== null ? {bannerImg: newBanner} : {}), ...(newPhoto ? {photo: newPhoto} : {}), showCity: sc, showAge: sa, city: sc ? city : '', age: sa ? age : null,
-      pubLinks: links.filter(L => L.vis === PUBV).map(({k, v}) => ({k, v})), pubGroups: pubGroupsOf()};
+    const [city, age] = cityAge(), L = layersOf(city, age, links);
+    const prof = {name: g('pname').value.trim().slice(0, 40) || me.name, bio: g('pbio').value.trim().slice(0, 160),
+      banner: selBanner, ...(newBanner !== null ? {bannerImg: newBanner} : {}), ...L.pub};
     try {
-      await setDoc(doc(db, 'users', u.uid), pub, {merge: true});
-      await setDoc(doc(db, 'users', u.uid, 'private', 'details'), {city, age, links, groups: GROUPS}, {merge: true});
-      Object.assign(me, pub); newPhoto = null; newBanner = null; LINKS = links; renderNets(); renderPreview();
+      const b = writeBatch(db);
+      b.set(doc(db, 'users', u.uid), prof, {merge: true});
+      b.set(doc(db, 'users', u.uid, 'shared', 'friends'), L.fr);
+      b.set(doc(db, 'users', u.uid, 'private', 'details'), L.priv, {merge: true});
+      await b.commit();
+      if (newPhoto) PHOTO_FULL = newPhoto;
+      Object.assign(me, prof); newPhoto = null; newBanner = null; LINKS = links; renderNets(); renderPreview();
       g('pnamet').textContent = me.name; g('psaved').textContent = 'Perfil salvo.';
+      try { await applyCouplePublic(); } catch (e) { g('psaved').textContent = 'Perfil salvo, mas não consegui atualizar o casal (' + (e.code || e.message) + ').'; }
     } catch (e) { g('psaved').textContent = 'Erro ao salvar (' + (e.code || e.message) + ').'; }
   };
 
-  const saveGroups = async () => { const u = auth.currentUser;
-    await setDoc(doc(db, 'users', u.uid, 'private', 'details'), {groups: GROUPS}, {merge: true});
-    await setDoc(doc(db, 'users', u.uid), {pubGroups: pubGroupsOf()}, {merge: true}); };
+  const saveGroups = async () => { const u = auth.currentUser, b = writeBatch(db);
+    b.set(doc(db, 'users', u.uid, 'private', 'details'), {groups: GROUPS}, {merge: true});
+    b.set(doc(db, 'users', u.uid), {pubGroups: pubGroupsOf()}, {merge: true});
+    b.set(doc(db, 'users', u.uid, 'shared', 'friends'), {groups: friendGroupsOf()}, {merge: true});
+    await b.commit(); };
   API.create = async (name, emoji) => {
     const u = auth.currentUser;
     for (let i = 0; i < 5; i++) {
@@ -791,6 +873,8 @@ if (!FIREBASE_CONFIG.apiKey) {
       if (o) { o.other = o.d.members.find(x => x !== me0); o.handle = await handleOf(o.other); }
       if (REL) await syncCouple();
       else await deleteDoc(doc(db, 'publicCouples', me0)).catch(() => {});
+      if (!(REL && REL.d.status === 'active')) { VIS.couple = 'me';
+        try { const sh = await getDoc(doc(db, 'users', me0, 'shared', 'friends')); if (sh.exists() && sh.data().partner) await updateDoc(sh.ref, {partner: deleteField()}); } catch {} }
     } catch (e) { heartMsg = 'Erro ao carregar (' + (e.code || e.message) + ').'; }
     renderHeart();
   }
@@ -842,10 +926,9 @@ if (!FIREBASE_CONFIG.apiKey) {
     } else if (REL) {
       const A = REL.d.members[0] === MYUID, mine = cleanLabel(A ? REL.d.labelA : REL.d.labelB), theirs = cleanLabel(A ? REL.d.labelB : REL.d.labelA);
       const lab = mine.toLowerCase() === theirs.toLowerCase() ? mine : 'você: ' + mine + ' · @' + REL.handle + ': ' + theirs;
-      const chk = el('label', 'chk'), cb = el('input'); cb.type = 'checkbox'; cb.checked = (A ? REL.d.showA : REL.d.showB) === true;
-      cb.onchange = () => { cb.disabled = true; setShow(cb.checked).catch(fail); }; chk.append(cb, 'Mostrar no meu perfil');
+      const chk = el('div'); chk.append(el('div', 'vcap', 'Quem vê o meu casal'), visCtl('Quem vê o meu casal', () => VIS.couple, v => { VIS.couple = v; renderPreview(); }));
       card.append(el('h3', 'cond', '💞 Você e @' + REL.handle + ' trocaram corações'), el('div', 'meta', lab), chk,
-        el('div', 'hint', 'Só aparece se a outra pessoa também marcar'), twoTap('Encerrar relação', () => dropHeart(REL.pid)));
+        el('div', 'hint', '"Público" só aparece se a outra pessoa também marcar Público. Toque em Salvar perfil para aplicar.'), twoTap('Encerrar relação', () => dropHeart(REL.pid)));
     } else if (INV) {
       const [l, i] = field('hlab2', 'Seu tipo de relação (obrigatório)', 'ex: noiva');
       const them = cleanLabel(INV.d.members[0] === INV.other ? INV.d.labelA : INV.d.labelB);
@@ -858,20 +941,110 @@ if (!FIREBASE_CONFIG.apiKey) {
     }
     card.appendChild(msg); box.appendChild(card);
   }
-  API.couple = uid => {
-    const hit = coupleCache.get(uid); if (hit) return hit;
+  async function pointsBack(b, a, pid) {
+    try { const x = await getDoc(doc(db, 'publicCouples', b)); if (x.exists() && x.data().partnerUid === a && x.data().pid === pid) return true; } catch {}
+    try { const y = await getDoc(doc(db, 'users', b, 'shared', 'friends')); const q = y.exists() ? y.data().partner : null; if (q && q.partnerUid === a && q.pid === pid) return true; } catch {}
+    return false;
+  }
+  API.couple = (uid, ptr) => {
+    const key = uid + '|' + (ptr && ptr.partnerUid || ''), hit = coupleCache.get(key); if (hit) return hit;
     const p = (async () => {
       try {
-        const a = await getDoc(doc(db, 'publicCouples', uid)); if (!a.exists()) return null;
-        const d = a.data(), b = await getDoc(doc(db, 'publicCouples', d.partnerUid)); if (!b.exists()) return null;
-        if (b.data().partnerUid !== uid || b.data().pid !== d.pid) return null;
-        const h = await handleOf(d.partnerUid); if (!h) return null;
-        return '💞 @' + h + ' · ' + cleanLabel(d.label);
+        let c = null;
+        try { const a = await getDoc(doc(db, 'publicCouples', uid)); if (a.exists()) c = a.data(); } catch {}
+        if (!c && ptr && typeof ptr.partnerUid === 'string' && typeof ptr.pid === 'string') c = ptr;
+        if (!c || c.partnerUid === uid || !(await pointsBack(c.partnerUid, uid, c.pid))) return null;
+        const h = await handleOf(c.partnerUid); if (!h) return null;
+        return '💞 @' + h + ' · ' + cleanLabel(c.label);
       } catch { return null; }
     })();
-    coupleCache.set(uid, p); return p;
+    coupleCache.set(key, p); return p;
   };
-  document.querySelector('.tab[data-v="prof"]').addEventListener('click', () => { if (auth.currentUser) loadHeart(); });
+  const myCouple = () => REL && REL.d.status === 'active' ? '💞 @' + REL.handle + ' · ' + cleanLabel(REL.d.members[0] === MYUID ? REL.d.labelA : REL.d.labelB) : null;
+
+  /* ---------- fase 5: amigos ---------- */
+  const pairOf = (a, b) => a < b ? a + '_' + b : b + '_' + a;
+  let FR = new Map(); const HC = new Map();
+  const ferr = e => e && e.code ? (e.code === 'permission-denied' ? 'Sem permissão para isso.' : 'Erro (' + e.code + ').') : ((e && e.message) || 'Erro.');
+  async function friendState(uid) {
+    try { const s = await getDoc(doc(db, 'friendships', pairOf(MYUID, uid))); if (!s.exists()) return 'none';
+      const d = s.data(); return d.status === 'accepted' ? 'friend' : (d.requestedBy === MYUID ? 'out' : 'in'); }
+    catch { return 'none'; }
+  }
+  async function sendFriend(other) {
+    if (!other || other === MYUID) throw new Error('Você não pode adicionar a si mesmo.');
+    const st = await friendState(other);
+    if (st === 'friend') throw new Error('Vocês já são amigos.');
+    if (st === 'out') throw new Error('Você já enviou um pedido.');
+    if (st === 'in') throw new Error('Essa pessoa já te enviou um pedido: aceite abaixo.');
+    await setDoc(doc(db, 'friendships', pairOf(MYUID, other)), {members: MYUID < other ? [MYUID, other] : [other, MYUID], requestedBy: MYUID, status: 'pending', createdAt: Date.now()});
+  }
+  async function loadFriends() {
+    FR = new Map();
+    try { const q = await getDocs(query(collection(db, 'friendships'), where('members', 'array-contains', MYUID)));
+      q.forEach(s => { const d = s.data(); if (!Array.isArray(d.members) || d.members.length !== 2) return; const other = d.members.find(x => x !== MYUID); if (other) FR.set(other, {pid: s.id, other, d}); }); }
+    catch (e) { g('fmsg').textContent = 'Erro ao carregar amigos (' + (e.code || e.message) + ').'; }
+    renderFriends();
+  }
+  function renderFriends() {
+    const box = g('fbox'); box.textContent = '';
+    const all = [...FR.values()], msg = g('fmsg');
+    all.forEach(x => { if (!HC.has(x.other)) { HC.set(x.other, ''); handleOf(x.other).then(h => { HC.set(x.other, h || '?'); renderFriends(); }); } });
+    const nm = x => '@' + (HC.get(x.other) || '…');
+    const run = fn => async () => { msg.textContent = ''; try { await fn(); } catch (e) { msg.textContent = ferr(e); } await loadFriends(); };
+    const bt = (txt, alt, fn) => { const b = el('button', 'btn cond sm' + (alt ? ' alt' : ''), txt); b.type = 'button'; b.onclick = () => { b.disabled = true; run(fn)(); }; return b; };
+    const two = (txt, fn) => { const b = el('button', 'btn alt cond sm', txt); b.type = 'button'; let armed = false;
+      b.onclick = () => { if (!armed) { armed = true; b.textContent = 'Toque de novo para confirmar'; setTimeout(() => { armed = false; b.textContent = txt; }, 4000); return; } b.disabled = true; run(fn)(); }; return b; };
+    const del = x => deleteDoc(doc(db, 'friendships', x.pid));
+    const sect = (title, list, mk, empty) => { box.appendChild(el('h3', 'cond', title)); if (!list.length) box.appendChild(el('div', 'empty', empty));
+      list.forEach(x => { const c = el('div', 'card'); c.style.borderLeftColor = '#3a4070'; c.appendChild(el('h3', 'cond', nm(x))); mk(c, x); box.appendChild(c); }); };
+    sect('Pedidos recebidos', all.filter(x => x.d.status === 'pending' && x.d.requestedBy !== MYUID), (c, x) => {
+      const r = el('div', 'acts'); r.append(bt('Aceitar', false, () => updateDoc(doc(db, 'friendships', x.pid), {status: 'accepted'})), bt('Recusar', true, () => del(x))); c.appendChild(r); }, 'Nenhum pedido recebido.');
+    sect('Meus amigos', all.filter(x => x.d.status === 'accepted'), (c, x) => c.appendChild(two('Remover', () => del(x))), 'Você ainda não tem amigos.');
+    sect('Pedidos enviados', all.filter(x => x.d.status === 'pending' && x.d.requestedBy === MYUID), (c, x) => c.appendChild(bt('Cancelar', true, () => del(x))), 'Nenhum pedido enviado.');
+  }
+  g('fgo').onclick = async () => {
+    const msg = g('fmsg'), h = g('fadd').value.trim().toLowerCase().replace(/^@/, ''); msg.textContent = '';
+    if (!/^[a-z0-9_]{3,20}$/.test(h)) { msg.textContent = 'Não achei esse @.'; return; }
+    try { const hs = await getDoc(doc(db, 'handles', h)); if (!hs.exists()) { msg.textContent = 'Não achei esse @.'; return; }
+      await sendFriend(hs.data().uid); g('fadd').value = ''; msg.textContent = 'Pedido enviado.'; await loadFriends(); }
+    catch (e) { msg.textContent = ferr(e); }
+  };
+  function friendFooter(box, uid, st, vt) {
+    const f = el('div'); f.style.marginTop = '8px';
+    if (st === 'friend') f.appendChild(el('div', 'meta', '✓ Vocês são amigos'));
+    else if (st === 'out') f.appendChild(el('div', 'meta', 'Pedido de amizade enviado.'));
+    else if (st === 'in') f.appendChild(el('div', 'meta', 'Essa pessoa te enviou um pedido. Aceite em Perfil › Amigos.'));
+    else { const m = el('div', 'hint'); m.setAttribute('role', 'status'); const b = el('button', 'btn alt cond', 'Adicionar amigo'); b.type = 'button';
+      b.onclick = async () => { b.disabled = true; m.textContent = '';
+        try { await sendFriend(uid); if (box._v === vt) { f.textContent = ''; f.appendChild(el('div', 'meta', 'Pedido de amizade enviado.')); } loadFriends(); }
+        catch (e) { m.textContent = ferr(e); b.disabled = false; } };
+      f.append(b, m); }
+    return f;
+  }
+  /* viewer: só a camada pública; se for amigo aceito, mescla shared/friends; se for o dono, mostra tudo */
+  API.view = async (box, uid, d) => {
+    const vt = box._v = (box._v || 0) + 1, live = () => box._v === vt; coupleCache.clear();
+    const pubD = {...d, city: d.showCity && d.city ? d.city : '', age: d.showAge && d.age ? d.age : null};
+    if (uid === MYUID) {
+      let pv = {}; try { const s = await getDoc(doc(db, 'users', uid, 'private', 'details')); if (s.exists()) pv = s.data(); } catch {}
+      if (!live()) return;
+      renderPublicProfile(box, uid, {...d, photo: pv.photoFull || d.photo || '', city: pv.city || '', age: pv.age || null,
+        pubGroups: Array.isArray(pv.groups) ? pv.groups : [], pubLinks: Array.isArray(pv.links) ? pv.links : []}, {couple: myCouple()});
+      box.appendChild(el('div', 'hint', 'Esta é a sua visão de dono: você vê tudo.')); return;
+    }
+    renderPublicProfile(box, uid, pubD);
+    const st = await friendState(uid); if (!live()) return;
+    if (st === 'friend') {
+      let dd = pubD;
+      try { const s = await getDoc(doc(db, 'users', uid, 'shared', 'friends'));
+        if (s.exists()) { const f = s.data(); dd = {...pubD, photo: f.photo || pubD.photo || '', city: f.city || pubD.city, age: f.age || pubD.age,
+          pubGroups: Array.isArray(f.groups) ? f.groups : pubD.pubGroups, pubLinks: Array.isArray(f.links) ? f.links : pubD.pubLinks, partner: f.partner}; } } catch {}
+      if (!live()) return; renderPublicProfile(box, uid, dd);
+    }
+    box.appendChild(friendFooter(box, uid, st, vt));
+  };
+  document.querySelector('.tab[data-v="prof"]').addEventListener('click', () => { if (auth.currentUser) { loadHeart(); loadFriends(); } });
 
   /* ---------- fase 4: trocas ----------
      O saldo é conferido no cliente; quem concede tem a palavra final (pode recusar o pedido).
@@ -993,7 +1166,7 @@ if (!FIREBASE_CONFIG.apiKey) {
     try {
       const hs = await getDoc(doc(db, 'handles', h)); if (!hs.exists()) { msg.textContent = 'Não achei esse @.'; return; }
       const us = await getDoc(doc(db, 'users', hs.data().uid)); if (!us.exists()) { msg.textContent = 'Não achei esse @.'; return; }
-      renderPublicProfile(g('pvbody'), hs.data().uid, us.data()); g('pview').hidden = false;
+      g('pview').hidden = false; await API.view(g('pvbody'), hs.data().uid, us.data());
     } catch (e) { msg.textContent = 'Erro ao buscar (' + (e.code || e.message) + ').'; }
   };
 
