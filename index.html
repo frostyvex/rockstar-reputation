@@ -52,6 +52,16 @@ textarea{min-height:64px}
 #toast{position:fixed;left:0;right:0;top:34%;z-index:9;text-align:center;font-size:2.6rem;pointer-events:none;opacity:0;transition:opacity .3s;text-shadow:3px 3px 0 #000}
 #toast.show{opacity:1}#toast small{display:block;font-size:1.3rem;margin-top:4px}
 [hidden]{display:none!important}
+.icons{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.ico{padding:9px 2px;background:#12152b;border:1px solid #3a4070;color:var(--text);font:inherit;font-size:.72rem;cursor:pointer}
+.ico span{display:block;font-size:1.35rem;margin-bottom:2px}
+.ico.on{background:var(--pink);color:var(--navy);border-color:var(--pink)}
+.chips{display:flex;gap:6px;margin-top:6px}
+.chip{flex:1;padding:8px 4px;background:#12152b;border:1px solid #3a4070;color:var(--text);cursor:pointer;font:inherit}
+.chip.on{border-color:var(--pink);box-shadow:inset 0 0 0 2px var(--pink)}
+#inbox{position:fixed;inset:0;z-index:8;background:#000b;display:grid;place-items:center;padding:20px}
+.ibox{background:var(--navy);border-top:3px solid var(--pink);padding:16px;width:100%;max-width:380px}
+.ibox h2{margin:6px 0}
 #gate{position:fixed;inset:0;z-index:20;background:linear-gradient(180deg,#1c2038,#3a2468);display:grid;place-items:center;padding:24px}
 .gbox{width:100%;max-width:380px}
 .gbox h1{font-size:3rem;line-height:.95;margin:0 0 12px;color:var(--pink);text-shadow:3px 3px 0 #0006}
@@ -99,17 +109,24 @@ textarea{min-height:64px}
     </div>
     <label for="t">Nome da missão</label>
     <input id="t" placeholder="Ex: Comprar flores" autocomplete="off">
+    <label for="for">Para quem <span style="opacity:.7">(opcional)</span></label>
+    <input id="for" maxlength="40" autocomplete="off" placeholder="Nome da pessoa">
+    <label>Ícone</label>
+    <div class="icons" id="icons"></div>
     <label for="d">Detalhes</label>
     <textarea id="d" placeholder="O que precisa ser feito"></textarea>
     <div class="row">
-      <div><label for="r">Recompensa</label><input id="r" type="number" min="1" value="5" inputmode="numeric"></div>
+      <div><label for="r">Recompensa</label><input id="r" type="number" min="1" value="5" inputmode="numeric"><div class="chips" id="chips"><button type="button" class="chip" data-n="1">1</button><button type="button" class="chip" data-n="2">2</button><button type="button" class="chip" data-n="3">3</button></div></div>
       <div><label for="m">Prazo (minutos)</label><input id="m" type="number" min="1" placeholder="Sem prazo" inputmode="numeric"></div>
     </div>
+    <div id="slotrow" hidden><label for="slots">Quantas pessoas podem pegar</label><input id="slots" type="number" min="1" value="1" inputmode="numeric"></div>
     <label class="chk" id="privrow"><input type="checkbox" id="priv"> Missão privada (só o alvo vê)</label>
     <div id="tgtrow" hidden><label for="tgt">@ do alvo</label><input id="tgt" list="mock" maxlength="20" autocapitalize="none" autocomplete="off" placeholder="ex: ana_rj"><datalist id="mock"><option value="ana_rj"><option value="bia_mello"><option value="caio_sp"><option value="duda_zl"></datalist></div>
     <button class="btn alt cond" id="pick" type="button">Marcar local no mapa</button>
     <p class="hint" id="pickinfo" style="margin-top:8px">Sem local marcado: usa o centro do mapa.</p>
     <button class="btn cond" id="save" type="button">Criar missão</button>
+    <button class="btn alt cond" id="saveshare" type="button">Criar e compartilhar</button>
+    <p class="hint" style="margin-top:8px">Cada missão cumprida vale 1 ♛.</p>
   </div>
 
   <div id="vprof" hidden>
@@ -141,6 +158,8 @@ textarea{min-height:64px}
   </div>
 </div>
 
+<div id="inbox" hidden><div class="ibox"><div class="cond" style="color:var(--pink)">Nova missão recebida</div><h2 class="cond" id="ibt"></h2><div class="meta" id="ibm"></div><div class="meta" id="ibd"></div><div class="acts"><button class="cond" id="ibok" type="button">Aceitar</button><button class="x cond" id="ibno" type="button">Recusar</button></div></div></div>
+
 <div id="gate">
   <div class="gbox">
     <h1 class="cond">Rockstar<br>Reputation</h1>
@@ -165,6 +184,8 @@ textarea{min-height:64px}
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ICONS = {errands:{e:'💲',n:'Errands'},fitness:{e:'🏋️',n:'Fitness'},driving:{e:'🚗',n:'Driving'},shopping:{e:'👕',n:'Shopping'},food:{e:'🍴',n:'Food'},dates:{e:'♡',n:'Dates'},gifts:{e:'🎁',n:'Gifts'},home:{e:'🏠',n:'Home'}};
+let curIcon = 'home';
 const TYPES = {lover:{ic:'♥',unit:'corações',key:'h'}, family:{ic:'★',unit:'estrelas',key:'s'}, public:{ic:'∞',unit:'elos',key:'m'}};
 
 /* ---------- dados (local por enquanto; fase 2 troca por banco online) ---------- */
@@ -211,7 +232,7 @@ function renderMarkers() {
     const T = TYPES[m.type];
     const pop = new maplibregl.Popup({closeButton:false, offset:26})
       .setHTML('<div class="cond" style="font-size:1.1rem">' + esc(m.t) + '</div><div style="color:#9aa0c4;font-size:.85rem;margin-top:3px">+' + m.r + ' ' + T.unit + '</div>');
-    markers.push(new maplibregl.Marker({element:pinEl(m.type, T.ic), anchor:'bottom'}).setLngLat([m.lng, m.lat]).setPopup(pop).addTo(map));
+    markers.push(new maplibregl.Marker({element:pinEl(m.type, (m.icon && ICONS[m.icon]) ? ICONS[m.icon].e : T.ic), anchor:'bottom'}).setLngLat([m.lng, m.lat]).setPopup(pop).addTo(map));
   });
 }
 
@@ -222,10 +243,10 @@ function renderList() {
   if (!M.length) { el.innerHTML = '<div class="empty">Nenhuma missão ainda. Toque em Nova missão.</div>'; return; }
   el.innerHTML = M.slice().reverse().map(m => {
     const T = TYPES[m.type];
-    const st = m.status === 'done' ? 'Cumprida' : m.status === 'failed' ? 'Falhou' : (m.deadline ? 'Tempo: <span data-dl="' + m.deadline + '">' + fmt(m.deadline - Date.now()) + '</span>' : 'Sem prazo');
-    return '<div class="card ' + m.type + ' ' + m.status + '"><h3 class="cond">' + esc(m.t) + (m.priv ? ' (privada' + (m.to ? ' para @' + esc(m.to) : '') + ')' : '') + '</h3>' +
+    const st = m.status === 'done' ? 'Cumprida' : m.status === 'failed' ? 'Falhou' : (m.type === 'public' && m.slots > 1 ? 'Vagas: ' + m.slots + ' · ' : '') + (m.deadline ? 'Tempo: <span data-dl="' + m.deadline + '">' + fmt(m.deadline - Date.now()) + '</span>' : 'Sem prazo');
+    return '<div class="card ' + m.type + ' ' + m.status + '"><h3 class="cond">' + ((m.icon && ICONS[m.icon]) ? ICONS[m.icon].e + ' ' : '') + esc(m.t) + (m.for ? ' → ' + esc(m.for) : '') + (m.priv ? ' (privada' + (m.to ? ' para @' + esc(m.to) : '') + ')' : '') + '</h3>' +
       '<div class="meta">' + esc(m.d || '') + '</div><div class="meta"><span class="rw">+' + m.r + ' ' + T.ic + '</span> · ' + st + '</div>' +
-      (m.status === 'open' ? '<div class="acts"><button class="cond" data-ok="' + m.id + '">Cumprir</button><button class="x cond" data-go="' + m.id + '">Ver no mapa</button><button class="x cond" data-del="' + m.id + '">Apagar</button></div>' : '<div class="acts"><button class="x cond" data-del="' + m.id + '">Apagar</button></div>') + '</div>';
+      (m.status === 'open' ? '<div class="acts"><button class="cond" data-ok="' + m.id + '">Cumprir</button><button class="x cond" data-go="' + m.id + '">Ver no mapa</button><button class="x cond" data-sh="' + m.id + '">Compartilhar</button><button class="x cond" data-del="' + m.id + '">Apagar</button></div>' : '<div class="acts"><button class="x cond" data-del="' + m.id + '">Apagar</button></div>') + '</div>';
   }).join('');
 }
 function renderScore() { $('sh').textContent = S.h; $('ss').textContent = S.s; $('sm').textContent = S.m; $('sc').textContent = S.c || 0; }
@@ -235,9 +256,10 @@ $('list').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.ok) {
     const m = M.find(x => x.id === b.dataset.ok); if (!m) return;
-    m.status = 'done'; S[TYPES[m.type].key] += m.r; if (m.type === 'public') S.c = (S.c || 0) + 1; save(); renderAll();
-    toast('Missão cumprida', '+' + m.r + ' ' + TYPES[m.type].unit, '#5fd08b');
+    m.status = 'done'; S[TYPES[m.type].key] += m.r; S.c = (S.c || 0) + 1; save(); renderAll();
+    toast('Missão cumprida', '+' + m.r + ' ' + TYPES[m.type].unit + '  ·  +1 ♛', '#5fd08b');
   } else if (b.dataset.del) { M = M.filter(x => x.id !== b.dataset.del); save(); renderAll(); }
+  else if (b.dataset.sh) { shareMission(M.find(x => x.id === b.dataset.sh)); }
   else if (b.dataset.go) { const m = M.find(x => x.id === b.dataset.go); map.flyTo({center:[m.lng, m.lat], zoom:15.5}); $('sheet').classList.add('low'); }
 });
 
@@ -278,18 +300,62 @@ map.on('click', e => {
   draftMarker = new maplibregl.Marker({element:pinEl('draft', '+'), anchor:'bottom'}).setLngLat(e.lngLat).addTo(map);
   $('pickinfo').textContent = 'Local marcado.'; $('sheet').classList.remove('low');
 });
-$('save').onclick = () => {
+const doSave = () => {
   const t = $('t').value.trim(); if (!t) { alert('Dê um nome à missão.'); return; }
   const tgt = $('tgt').value.trim().toLowerCase().replace(/^@/, '');
   if ($('priv').checked && !/^[a-z0-9_]{3,20}$/.test(tgt)) { alert('Informe o @ do alvo (3 a 20 letras minúsculas, números ou _).'); return; }
   const c = map.getCenter(), pos = draft || {lng:c.lng, lat:c.lat}, min = parseInt($('m').value, 10);
   M.push({id:String(Date.now()), t, d:$('d').value.trim(), type:curType, priv:$('priv').checked, to:$('priv').checked ? tgt : '',
+    icon:curIcon, for:$('for').value.trim().slice(0, 40), slots: curType === 'public' ? Math.max(1, parseInt($('slots').value, 10) || 1) : 1,
     r:Math.max(1, parseInt($('r').value, 10) || 1), lng:pos.lng, lat:pos.lat,
     deadline: min > 0 ? Date.now() + min*60000 : null, status:'open'});
   save(); draft = null; if (draftMarker) { draftMarker.remove(); draftMarker = null; }
-  $('t').value = ''; $('d').value = ''; $('tgt').value = ''; $('priv').checked = false; $('tgtrow').hidden = true; $('m').value = ''; $('pickinfo').textContent = 'Sem local marcado: usa o centro do mapa.';
+  $('t').value = ''; $('d').value = ''; $('tgt').value = ''; $('priv').checked = false; $('tgtrow').hidden = true; $('m').value = ''; $('for').value = ''; $('slots').value = 1; $('pickinfo').textContent = 'Sem local marcado: usa o centro do mapa.';
   renderAll(); document.querySelector('.tab[data-v="list"]').click();
+  return M[M.length - 1];
 };
+$('save').onclick = () => { doSave(); };
+$('saveshare').onclick = () => { const m = doSave(); if (m) shareMission(m); };
+
+/* ---------- ícones, recompensa rápida, vagas ---------- */
+$('icons').innerHTML = Object.keys(ICONS).map(k => '<button type="button" class="ico cond' + (k === curIcon ? ' on' : '') + '" data-i="' + k + '"><span>' + ICONS[k].e + '</span>' + ICONS[k].n + '</button>').join('');
+$('icons').addEventListener('click', e => { const b = e.target.closest('.ico'); if (!b) return; curIcon = b.dataset.i;
+  document.querySelectorAll('.ico').forEach(x => x.classList.toggle('on', x === b)); });
+$('chips').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; $('r').value = b.dataset.n;
+  document.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === b)); });
+$('r').addEventListener('input', () => document.querySelectorAll('.chip').forEach(x => x.classList.remove('on')));
+$('types').addEventListener('click', () => { $('slotrow').hidden = curType !== 'public'; });
+
+/* ---------- compartilhar missão (link com a missão dentro) ---------- */
+const enc = o => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const dec = x => JSON.parse(decodeURIComponent(escape(atob(x.replace(/-/g, '+').replace(/_/g, '/')))));
+async function shareMission(m) {
+  if (!m) return;
+  const pack = {t:m.t, d:m.d, type:m.type, r:m.r, icon:m.icon, for:m.for, slots:m.slots, lng:m.lng, lat:m.lat, priv:m.priv, to:m.to};
+  const url = location.origin + location.pathname + '#m=' + enc(pack), T = TYPES[m.type];
+  const text = (m.icon && ICONS[m.icon] ? ICONS[m.icon].e + ' ' : '') + m.t + ' (+' + m.r + ' ' + T.ic + ' +1 ♛)';
+  try {
+    if (navigator.share) { await navigator.share({title:'Rockstar Reputation', text, url}); return; }
+    await navigator.clipboard.writeText(text + '\n' + url); toast('Link copiado', 'Cole onde quiser', '#f5c542');
+  } catch (e) { if (e && e.name === 'AbortError') return; prompt('Copie o link da missão:', url); }
+}
+let incoming = null;
+function readIncoming() {
+  const h = location.hash.match(/^#m=([\w-]+)$/); if (!h) return;
+  try {
+    const x = dec(h[1]), str = (v, n) => String(v || '').slice(0, n), num = v => Math.max(1, Math.min(999, parseInt(v, 10) || 1));
+    if (!TYPES[x.type] || !isFinite(x.lng) || !isFinite(x.lat)) return;
+    incoming = {t:str(x.t, 80) || 'Missão', d:str(x.d, 300), type:x.type, r:num(x.r), icon:ICONS[x.icon] ? x.icon : 'home', for:str(x.for, 40),
+      slots:num(x.slots), lng:+x.lng, lat:+x.lat, priv:!!x.priv, to:str(x.to, 20)};
+    $('ibt').textContent = (ICONS[incoming.icon].e) + ' ' + incoming.t;
+    $('ibm').textContent = '+' + incoming.r + ' ' + TYPES[incoming.type].unit + ' · +1 ♛' + (incoming.for ? ' · para ' + incoming.for : '');
+    $('ibd').textContent = incoming.d; $('inbox').hidden = false;
+  } catch {}
+}
+const closeInbox = () => { incoming = null; $('inbox').hidden = true; history.replaceState(null, '', location.pathname); };
+$('ibok').onclick = () => { if (!incoming) return; M.push({...incoming, id:String(Date.now()), deadline:null, status:'open'}); save(); renderAll(); closeInbox(); toast('Missão aceita', 'Está na sua lista', '#5fd08b'); };
+$('ibno').onclick = closeInbox;
+readIncoming();
 renderAll();
 </script>
 
