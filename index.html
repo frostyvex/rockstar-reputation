@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Missões</title>
+<title>Rockstar Reputation</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cal+Sans&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
@@ -61,6 +61,7 @@ textarea{min-height:64px}
 .bpick{display:flex;gap:8px;flex-wrap:wrap}
 .bpick button{width:44px;height:30px;border:2px solid transparent;cursor:pointer}
 .bpick button.on{border-color:#fff}
+.pill{padding:6px 8px}.pill .cond{font-size:1.25rem}.pill b{font-size:1.1rem}
 @media (prefers-reduced-motion:reduce){#sheet,#toast{transition:none}}
 </style>
 </head>
@@ -68,9 +69,10 @@ textarea{min-height:64px}
 <div id="map"></div>
 
 <div id="hud">
-  <div class="pill"><span class="cond">Corações</span><b id="sh" style="color:var(--pink)">0</b></div>
-  <div class="pill"><span class="cond">Estrelas</span><b id="ss" style="color:var(--water)">0</b></div>
-  <div class="pill"><span class="cond">Dinheiro</span><b id="sm" style="color:var(--gold)">0</b></div>
+  <div class="pill" title="Corações"><span class="cond" style="color:var(--pink)">♥</span><b id="sh">0</b></div>
+  <div class="pill" title="Estrelas"><span class="cond" style="color:var(--water)">★</span><b id="ss">0</b></div>
+  <div class="pill" title="Elos"><span class="cond" style="color:var(--gold)">∞</span><b id="sm">0</b></div>
+  <div class="pill" title="Coroas"><span class="cond" style="color:var(--gold)">♛</span><b id="sc">0</b></div>
 </div>
 
 <div id="toast" class="cond"></div>
@@ -93,7 +95,7 @@ textarea{min-height:64px}
     <div class="types" id="types">
       <button class="type on" data-t="lover" type="button">Amor<br>corações</button>
       <button class="type" data-t="family" type="button">Família<br>estrelas</button>
-      <button class="type" data-t="public" type="button">Pública<br>dinheiro</button>
+      <button class="type" data-t="public" type="button">Pública<br>elos ∞ + ♛</button>
     </div>
     <label for="t">Nome da missão</label>
     <input id="t" placeholder="Ex: Comprar flores" autocomplete="off">
@@ -104,6 +106,7 @@ textarea{min-height:64px}
       <div><label for="m">Prazo (minutos)</label><input id="m" type="number" min="1" placeholder="Sem prazo" inputmode="numeric"></div>
     </div>
     <label class="chk" id="privrow"><input type="checkbox" id="priv"> Missão privada (só o alvo vê)</label>
+    <div id="tgtrow" hidden><label for="tgt">@ do alvo</label><input id="tgt" list="mock" maxlength="20" autocapitalize="none" autocomplete="off" placeholder="ex: ana_rj"><datalist id="mock"><option value="ana_rj"><option value="bia_mello"><option value="caio_sp"><option value="duda_zl"></datalist></div>
     <button class="btn alt cond" id="pick" type="button">Marcar local no mapa</button>
     <p class="hint" id="pickinfo" style="margin-top:8px">Sem local marcado: usa o centro do mapa.</p>
     <button class="btn cond" id="save" type="button">Criar missão</button>
@@ -117,10 +120,15 @@ textarea{min-height:64px}
     </div>
     <label for="pname">Nome</label>
     <input id="pname" maxlength="40" autocomplete="off">
+    <label for="phin">Seu @</label>
+    <div class="row"><input id="phin" maxlength="20" autocapitalize="none" autocomplete="off"><button class="btn alt cond" id="phsave" type="button" style="margin-top:0;flex:0 0 auto;width:auto;padding:0 16px">Trocar @</button></div>
+    <p class="hint" id="phmsg" role="status" style="margin:6px 0 0"></p>
     <label for="pbio">Bio</label>
     <textarea id="pbio" maxlength="160"></textarea>
     <label>Banner</label>
     <div class="bpick" id="bpick"></div>
+    <label for="bfile">Ou envie seu banner</label><input id="bfile" type="file" accept="image/*">
+    <label for="pfile">Foto de perfil (enviar)</label><input id="pfile" type="file" accept="image/*">
     <div class="row">
       <div><label for="pcity">Cidade ou bairro</label><input id="pcity" maxlength="60" autocomplete="off"></div>
       <div><label for="page">Idade</label><input id="page" type="number" min="13" max="120" inputmode="numeric"></div>
@@ -142,7 +150,7 @@ textarea{min-height:64px}
       <p class="hint" id="gerr" role="alert"></p>
     </div>
     <div id="gonb" hidden>
-      <p class="hint">Escolha seu @ e como quer aparecer. O @ não muda depois.</p>
+      <p class="hint">Escolha seu @ e como quer aparecer. Você pode trocar depois.</p>
       <label for="ghandle">Seu @</label>
       <input id="ghandle" maxlength="20" autocapitalize="none" autocomplete="off" placeholder="ex: ana_rj">
       <label for="gname">Nome</label>
@@ -157,12 +165,12 @@ textarea{min-height:64px}
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const TYPES = {lover:{ic:'♥',unit:'corações',key:'h'}, family:{ic:'★',unit:'estrelas',key:'s'}, public:{ic:'$',unit:'de dinheiro',key:'m'}};
+const TYPES = {lover:{ic:'♥',unit:'corações',key:'h'}, family:{ic:'★',unit:'estrelas',key:'s'}, public:{ic:'∞',unit:'elos',key:'m'}};
 
 /* ---------- dados (local por enquanto; fase 2 troca por banco online) ---------- */
 const load = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) || def; } catch { return def; } };
 let M = load('gta_missions', []);
-let S = load('gta_score', {h:0, s:0, m:0});
+let S = load('gta_score', {h:0, s:0, m:0, c:0});
 const save = () => { try { localStorage.setItem('gta_missions', JSON.stringify(M)); localStorage.setItem('gta_score', JSON.stringify(S)); } catch {} };
 
 /* ---------- mapa estilo GTA ---------- */
@@ -215,19 +223,19 @@ function renderList() {
   el.innerHTML = M.slice().reverse().map(m => {
     const T = TYPES[m.type];
     const st = m.status === 'done' ? 'Cumprida' : m.status === 'failed' ? 'Falhou' : (m.deadline ? 'Tempo: <span data-dl="' + m.deadline + '">' + fmt(m.deadline - Date.now()) + '</span>' : 'Sem prazo');
-    return '<div class="card ' + m.type + ' ' + m.status + '"><h3 class="cond">' + esc(m.t) + (m.priv ? ' (privada)' : '') + '</h3>' +
+    return '<div class="card ' + m.type + ' ' + m.status + '"><h3 class="cond">' + esc(m.t) + (m.priv ? ' (privada' + (m.to ? ' para @' + esc(m.to) : '') + ')' : '') + '</h3>' +
       '<div class="meta">' + esc(m.d || '') + '</div><div class="meta"><span class="rw">+' + m.r + ' ' + T.ic + '</span> · ' + st + '</div>' +
       (m.status === 'open' ? '<div class="acts"><button class="cond" data-ok="' + m.id + '">Cumprir</button><button class="x cond" data-go="' + m.id + '">Ver no mapa</button><button class="x cond" data-del="' + m.id + '">Apagar</button></div>' : '<div class="acts"><button class="x cond" data-del="' + m.id + '">Apagar</button></div>') + '</div>';
   }).join('');
 }
-function renderScore() { $('sh').textContent = S.h; $('ss').textContent = S.s; $('sm').textContent = '$' + S.m; }
+function renderScore() { $('sh').textContent = S.h; $('ss').textContent = S.s; $('sm').textContent = S.m; $('sc').textContent = S.c || 0; }
 const renderAll = () => { renderList(); renderMarkers(); renderScore(); };
 
 $('list').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.ok) {
     const m = M.find(x => x.id === b.dataset.ok); if (!m) return;
-    m.status = 'done'; S[TYPES[m.type].key] += m.r; save(); renderAll();
+    m.status = 'done'; S[TYPES[m.type].key] += m.r; if (m.type === 'public') S.c = (S.c || 0) + 1; save(); renderAll();
     toast('Missão cumprida', '+' + m.r + ' ' + TYPES[m.type].unit, '#5fd08b');
   } else if (b.dataset.del) { M = M.filter(x => x.id !== b.dataset.del); save(); renderAll(); }
   else if (b.dataset.go) { const m = M.find(x => x.id === b.dataset.go); map.flyTo({center:[m.lng, m.lat], zoom:15.5}); $('sheet').classList.add('low'); }
@@ -254,12 +262,14 @@ $('types').addEventListener('click', e => {
   document.querySelectorAll('.type').forEach(x => x.classList.toggle('on', x === b));
   $('privrow').hidden = curType === 'public';
   if (curType === 'public') $('priv').checked = false;
+  $('tgtrow').hidden = !$('priv').checked;
 });
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
   $('vlist').hidden = t.dataset.v !== 'list'; $('vnew').hidden = t.dataset.v !== 'new'; $('vprof').hidden = t.dataset.v !== 'prof';
   $('sheet').classList.remove('low');
 });
+$('priv').onchange = () => { $('tgtrow').hidden = !$('priv').checked; };
 $('pick').onclick = () => { picking = true; $('sheet').classList.add('low'); $('pickinfo').textContent = 'Toque no mapa para marcar o local.'; };
 map.on('click', e => {
   if (!picking) return;
@@ -270,12 +280,14 @@ map.on('click', e => {
 });
 $('save').onclick = () => {
   const t = $('t').value.trim(); if (!t) { alert('Dê um nome à missão.'); return; }
+  const tgt = $('tgt').value.trim().toLowerCase().replace(/^@/, '');
+  if ($('priv').checked && !/^[a-z0-9_]{3,20}$/.test(tgt)) { alert('Informe o @ do alvo (3 a 20 letras minúsculas, números ou _).'); return; }
   const c = map.getCenter(), pos = draft || {lng:c.lng, lat:c.lat}, min = parseInt($('m').value, 10);
-  M.push({id:String(Date.now()), t, d:$('d').value.trim(), type:curType, priv:$('priv').checked,
+  M.push({id:String(Date.now()), t, d:$('d').value.trim(), type:curType, priv:$('priv').checked, to:$('priv').checked ? tgt : '',
     r:Math.max(1, parseInt($('r').value, 10) || 1), lng:pos.lng, lat:pos.lat,
     deadline: min > 0 ? Date.now() + min*60000 : null, status:'open'});
   save(); draft = null; if (draftMarker) { draftMarker.remove(); draftMarker = null; }
-  $('t').value = ''; $('d').value = ''; $('m').value = ''; $('pickinfo').textContent = 'Sem local marcado: usa o centro do mapa.';
+  $('t').value = ''; $('d').value = ''; $('tgt').value = ''; $('priv').checked = false; $('tgtrow').hidden = true; $('m').value = ''; $('pickinfo').textContent = 'Sem local marcado: usa o centro do mapa.';
   renderAll(); document.querySelector('.tab[data-v="list"]').click();
 };
 renderAll();
@@ -303,17 +315,26 @@ const BANNERS = [
   'linear-gradient(135deg,#7a3ff2,#e56fa3)', 'linear-gradient(135deg,#ff8a3d,#f5c542)'
 ];
 const show = m => { g('gate').hidden = m === 'off'; g('glogin').hidden = m !== 'login'; g('gonb').hidden = m !== 'onboard'; };
-let me = null, selBanner = 0;
+let me = null, selBanner = 0, newPhoto = null, newBanner = null;
+const shrink = (file, w, h) => new Promise((ok, no) => {
+  const im = new Image(), u = URL.createObjectURL(file);
+  im.onload = () => { const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const k = Math.max(w / im.width, h / im.height), sw = w / k, sh = h / k;
+    c.getContext('2d').drawImage(im, (im.width - sw) / 2, (im.height - sh) / 2, sw, sh, 0, 0, w, h);
+    URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', .75)); };
+  im.onerror = no; im.src = u;
+});
 
 const bp = g('bpick');
 BANNERS.forEach((bg, i) => {
   const b = document.createElement('button');
   b.type = 'button'; b.style.background = bg; b.setAttribute('aria-label', 'Banner ' + (i + 1));
-  b.onclick = () => { selBanner = i; paintBanner(); };
+  b.onclick = () => { selBanner = i; newBanner = ''; paintBanner(); };
   bp.appendChild(b);
 });
 function paintBanner() {
-  g('pbanner').style.background = BANNERS[selBanner];
+  const img = newBanner !== null ? newBanner : (me && me.bannerImg);
+  g('pbanner').style.background = /^data:image\/jpeg;base64,/.test(img || '') ? 'center/cover url(' + img + ')' : BANNERS[selBanner];
   [...bp.children].forEach((b, i) => b.classList.toggle('on', i === selBanner));
 }
 
@@ -330,10 +351,10 @@ if (!FIREBASE_CONFIG.apiKey) {
     const p = await getDoc(doc(db, 'users', u.uid, 'private', 'details'));
     const pv = p.exists() ? p.data() : {};
     g('pnamet').textContent = me.name; g('phandle').textContent = '@' + me.handle;
-    g('pname').value = me.name || ''; g('pbio').value = me.bio || '';
+    g('phin').value = me.handle; g('pname').value = me.name || ''; g('pbio').value = me.bio || '';
     g('pcity').value = pv.city || ''; g('page').value = pv.age || '';
     g('pshowcity').checked = !!me.showCity; g('pshowage').checked = !!me.showAge;
-    if (/^https:\/\//.test(me.photo || '')) g('pphoto').src = me.photo;
+    if (/^(https:\/\/|data:image\/jpeg;base64,)/.test(me.photo || '')) g('pphoto').src = me.photo;
     selBanner = Number.isInteger(me.banner) && BANNERS[me.banner] ? me.banner : 0; paintBanner();
     show('off');
   }
@@ -376,12 +397,31 @@ if (!FIREBASE_CONFIG.apiKey) {
     let age = parseInt(g('page').value, 10); if (!(age >= 13 && age <= 120)) age = null;
     const sc = g('pshowcity').checked, sa = g('pshowage').checked;
     const pub = {name: g('pname').value.trim().slice(0, 40) || me.name, bio: g('pbio').value.trim().slice(0, 160),
-      banner: selBanner, showCity: sc, showAge: sa, city: sc ? city : '', age: sa ? age : null};
+      banner: selBanner, ...(newBanner !== null ? {bannerImg: newBanner} : {}), ...(newPhoto ? {photo: newPhoto} : {}), showCity: sc, showAge: sa, city: sc ? city : '', age: sa ? age : null};
     try {
       await setDoc(doc(db, 'users', u.uid), pub, {merge: true});
       await setDoc(doc(db, 'users', u.uid, 'private', 'details'), {city, age});
-      Object.assign(me, pub); g('pnamet').textContent = me.name; g('psaved').textContent = 'Perfil salvo.';
+      Object.assign(me, pub); newPhoto = null; newBanner = null; g('pnamet').textContent = me.name; g('psaved').textContent = 'Perfil salvo.';
     } catch (e) { g('psaved').textContent = 'Erro ao salvar (' + (e.code || e.message) + ').'; }
+  };
+
+  g('pfile').onchange = async e => { const f = e.target.files[0]; if (!f) return;
+    try { newPhoto = await shrink(f, 192, 192); g('pphoto').src = newPhoto; } catch { g('psaved').textContent = 'Imagem inválida.'; } };
+  g('bfile').onchange = async e => { const f = e.target.files[0]; if (!f) return;
+    try { newBanner = await shrink(f, 640, 160); paintBanner(); } catch { g('psaved').textContent = 'Imagem inválida.'; } };
+
+  g('phsave').onclick = async () => {
+    const u = auth.currentUser, h = g('phin').value.trim().toLowerCase().replace(/^@/, ''), old = me.handle;
+    if (!/^[a-z0-9_]{3,20}$/.test(h)) { g('phmsg').textContent = 'Use de 3 a 20 letras minúsculas, números ou _.'; return; }
+    if (h === old) { g('phmsg').textContent = 'Esse já é o seu @.'; return; }
+    try {
+      await runTransaction(db, async tx => {
+        const nr = doc(db, 'handles', h);
+        if ((await tx.get(nr)).exists()) throw new Error('taken');
+        tx.set(nr, {uid: u.uid}); tx.delete(doc(db, 'handles', old)); tx.update(doc(db, 'users', u.uid), {handle: h});
+      });
+      me.handle = h; g('phandle').textContent = '@' + h; g('phmsg').textContent = '@ trocado.';
+    } catch (e) { g('phmsg').textContent = e.message === 'taken' ? 'Esse @ já está em uso.' : 'Erro ao trocar (' + (e.code || e.message) + ').'; }
   };
 
   g('pout').onclick = () => signOut(auth);
