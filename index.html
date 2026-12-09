@@ -288,12 +288,12 @@ import {getFirestore, doc, getDoc, setDoc, runTransaction} from "https://www.gst
 
 /* COLE AQUI o firebaseConfig do seu projeto (Configurações do projeto > Seus apps) */
 const FIREBASE_CONFIG = {
-  apiKey: "COLE_AQUI",
-  authDomain: "",
-  projectId: "",
-  storageBucket: "",
-  messagingSenderId: "",
-  appId: ""
+  apiKey: "AIzaSyAMNgKhmhztjy_DqiQ6wJ212TjokiEIMVQ",
+  authDomain: "rockstar-reputation.firebaseapp.com",
+  projectId: "rockstar-reputation",
+  storageBucket: "rockstar-reputation.firebasestorage.app",
+  messagingSenderId: "96910384909",
+  appId: "1:96910384909:web:1999c141260b6d08e91a44"
 };
 
 const g = id => document.getElementById(id);
@@ -317,7 +317,7 @@ function paintBanner() {
   [...bp.children].forEach((b, i) => b.classList.toggle('on', i === selBanner));
 }
 
-if (FIREBASE_CONFIG.apiKey === 'COLE_AQUI') {
+if (!FIREBASE_CONFIG.apiKey) {
   g('gerr').textContent = 'Falta colar o firebaseConfig no index.html.';
   g('gbtn').disabled = true; show('login');
 } else {
